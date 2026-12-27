@@ -1,0 +1,48 @@
+@php
+    $company = $ledger->setting('company', config('app.name'));
+    $active = match ($screen) {
+        'invoice', 'invoice_new', 'recurring' => 'invoices', 'customer', 'customer_edit' => 'customers',
+        'plan_edit' => 'plans', 'expense', 'expense_new' => 'expenses', 'journal', 'journal_new' => 'journals',
+        'account_new' => 'accounts', default => $screen,
+    };
+    $navigation = [
+        'UTAMA' => ['dashboard' => ['Ringkasan', 'dashboard']],
+        'PENAGIHAN' => ['invoices' => ['Tagihan pelanggan', 'invoice'], 'customers' => ['Pelanggan', 'users'], 'plans' => ['Paket layanan', 'wifi']],
+        'AKUNTANSI' => ['expenses' => ['Pengeluaran', 'wallet'], 'journals' => ['Jurnal umum', 'book'], 'accounts' => ['Bagan akun', 'ledger'], 'reports' => ['Laporan keuangan', 'chart']],
+        'SISTEM' => ['settings' => ['Pengaturan', 'settings']],
+    ];
+@endphp
+<aside class="sidebar" id="sidebar" aria-label="Navigasi aplikasi">
+    <a class="brand" href="{{ route('dashboard') }}"><span class="brand-mark">{!! icon('logo', 24) !!}</span><span>Neraca<span class="brand-sub">Akuntansi ISP</span></span></a>
+    <a class="workspace" href="{{ route('settings') }}" title="{{ $company }}">
+        <span class="workspace-icon">{!! icon('building', 17) !!}</span>
+        <span class="workspace-copy"><strong>{{ $company }}</strong><small>Ruang kerja</small></span>
+        {!! icon('chevron-down', 14) !!}
+    </a>
+    <nav class="sidebar-nav">
+        @foreach ($navigation as $label => $links)
+            <div class="nav-group">
+                <span class="nav-caption">{{ $label }}</span>
+                @foreach ($links as $name => [$label, $symbol])
+                    <a href="{{ route($name) }}" @if ($name === $active) class="active" aria-current="page" @endif>{!! icon($symbol, 18) !!}<span>{{ $label }}</span></a>
+                @endforeach
+            </div>
+        @endforeach
+    </nav>
+    <div class="sidebar-bottom">
+        @if ($demo)
+            <a class="demo-chip" href="{{ route('setup') }}">
+                <span class="demo-indicator"></span><span><strong>Mode demo</strong><small>Mulai pembukuan Anda</small></span>{!! icon('arrow-up-right', 15) !!}
+            </a>
+        @endif
+        <div class="sidebar-user">
+            <span class="user-avatar">{{ initials($user->name) }}</span><span><strong>{{ $user->name }}</strong><small>{{ roleNames()[$user->role] }}</small></span>
+            @unless ($demo)
+                <form method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="icon-button" type="submit" aria-label="Keluar" title="Keluar">{!! icon('logout', 17) !!}</button>
+                </form>
+            @endunless
+        </div>
+    </div>
+</aside>

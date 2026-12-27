@@ -1,0 +1,12 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} ^(/(?:[^/?]+/)*)(?:index\.php)?$
+    RewriteRule ^(?:index\.php)?$ %1public/ [R=302,L]
+    RewriteRule !^public(?:/|$) - [F,L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
