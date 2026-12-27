@@ -7,6 +7,32 @@ use DateTimeImmutable;
 
 final class DemoSeeder
 {
+    public function seedFixedAssets(Ledger $ledger): void
+    {
+        if ($ledger->setting('fixed_assets_seeded') === '1' || $ledger->setting('locked_through') !== '') return;
+
+        $ledger->atomic(function () use ($ledger): void {
+            if ($ledger->setting('fixed_assets_seeded') === '1' || $ledger->setting('locked_through') !== '') return;
+            if (!$ledger->one('SELECT id FROM fixed_assets LIMIT 1')) {
+                $month = new DateTimeImmutable(date('Y-m-01'));
+                $opening = $month->modify('-3 months')->modify('last day of this month')->format('Y-m-d');
+                $original = $month->modify('-12 months')->format('Y-m-d');
+                $assets = new FixedAssets($ledger);
+                foreach ([
+                    ['OLT Distribusi Barat', 'network', 'POP Bandung Barat', 28000000, 2000000, 6000000, 48, $original],
+                    ['UPS Rack Inti', 'site', 'POP Kantor Pusat', 9600000, 500000, 1800000, 36, $original],
+                    ['Switch Cadangan 24 Port', 'network', 'Gudang Cimahi', 4500000, 250000, 0, 36, $month->modify('+1 month')->format('Y-m-d')],
+                ] as [$name, $category, $location, $cost, $residual, $accumulated, $months, $ready]) {
+                    $assets->register(['method' => 'opening', 'name' => $name, 'category' => $category, 'location' => $location,
+                        'cost' => $cost, 'residual' => $residual, 'opening_depreciation' => $accumulated, 'useful_months' => $months,
+                        'acquired_on' => $original, 'recognized_on' => $opening, 'in_service_on' => $ready]);
+                }
+                $assets->runDepreciation($month->modify('-2 months')->format('Y-m'), true);
+            }
+            $ledger->set('fixed_assets_seeded', '1');
+        });
+    }
+
     public function seed(Ledger $ledger): void
     {
         if ($ledger->setting('seeded') === '1') return;

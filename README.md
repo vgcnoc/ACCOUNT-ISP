@@ -31,7 +31,10 @@ Untuk instalasi di luar komputer lokal, gunakan HTTPS, pertahankan `APP_DEBUG=fa
 - Catat pembayaran dari detail tagihan. Pembayaran sebagian mengurangi piutang dan bisa diikuti pelunasan. Tagihan bisa dicetak atau disimpan sebagai PDF melalui dialog cetak browser.
 - Catat biaya langsung dari kas/bank atau sebagai utang pemasok. Pembayaran utang dicatat dari detail pengeluaran.
 - Gunakan **Jurnal umum** untuk saldo awal kas, modal, dan penyesuaian. Gunakan tagihan dan pengeluaran kredit untuk mencatat saldo awal piutang serta utang per pelanggan atau pemasok.
-- Buka **Laporan keuangan** untuk laba rugi, neraca, neraca saldo, buku besar, mutasi kas, umur piutang, dan umur utang pemasok. Semua laporan mendukung ekspor CSV.
+- Gunakan **Aset tetap** untuk mencatat perolehan tunai, pembelian kredit, saldo awal, atau menautkan pengeluaran aset yang sudah diposting. Detail aset memuat lokasi, tanggal siap digunakan, nilai residu, masa manfaat, dan tautan jurnal. Pelepasan menghentikan jadwal penyusutan dan mencatat laba atau rugi pelepasan.
+- Di **Aset tetap → Penyusutan**, pilih bulan terakhir yang hendak diposting dan tinjau seluruh periode yang belum tercatat. Aplikasi memakai garis lurus dengan prorata harian dan membulatkan akumulasi ke rupiah. Penyusutan dimulai ketika aset siap digunakan dan berakhir sebelum tanggal pelepasan. Jurnal bulanan bertanggal akhir bulan. Untuk saldo awal, masukkan akumulasi yang sudah terbentuk dan sisa masa manfaat. [Rujukan pengakuan dan penyusutan aset tetap](https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/)
+- Di **Kas dan bank**, catat transfer antar akun atau cocokkan mutasi satu per satu dengan rekening koran. Rekonsiliasi dapat disimpan saat saldo mutasi yang dicocokkan sama dengan saldo rekening koran. Mutasi yang belum cocok tersedia pada periode berikutnya.
+- Gunakan **Buku besar** untuk saldo awal, mutasi, saldo berjalan, dan tautan ke jurnal per akun. **Laporan keuangan** mencakup laba rugi, neraca, neraca saldo awal/mutasi/akhir, mutasi kas gabungan atau per akun, umur piutang, umur utang, register aset, dan penyusutan. Semua laporan mendukung ekspor CSV.
 - Pemilik dapat mengelola periode terkunci, membuat akun akuntan atau pembaca, dan meninjau aktivitas. Pembalikan transaksi membuat jurnal baru dan mempertahankan jejak jurnal asal.
 
 ## Data dan cadangan
@@ -39,3 +42,5 @@ Untuk instalasi di luar komputer lokal, gunakan HTTPS, pertahankan `APP_DEBUG=fa
 Data perusahaan tersimpan di `storage/accounting/company.sqlite`, terpisah dari `storage/accounting/demo.sqlite`. Jalankan `php artisan neraca:install` setelah memperbarui aplikasi untuk menerapkan migrasi pada kedua basis data.
 
 Saat tujuan belum memiliki basis data, instalasi menyalin berkas versi PHP lama dari `private/data` sebelum menjalankan migrasi. Hentikan server versi lama sebelum melakukan pemindahan agar pencatatan terakhir ikut tersalin. Berkas sumber tetap tersedia sebagai cadangan. Untuk mencadangkan data sesudah pemindahan, hentikan proses yang menggunakan ruang kerja lalu salin berkas basis data perusahaan.
+
+Jalankan `php tests/accounting-regression.php` untuk menguji perolehan, penyusutan, pelepasan, rekonsiliasi, dan rekonsiliasi saldo buku besar. Pengujian memakai SQLite dalam memori.

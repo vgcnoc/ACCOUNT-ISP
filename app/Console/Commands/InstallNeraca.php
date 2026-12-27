@@ -37,7 +37,9 @@ final class InstallNeraca extends Command
         }
 
         if (config('neraca.demo')) {
-            $demoSeeder->seed(new Ledger(DB::connection('demo')));
+            $demo = new Ledger(DB::connection('demo'));
+            $demoSeeder->seed($demo);
+            $demoSeeder->seedFixedAssets($demo);
         }
         $this->info('Neraca ISP siap dijalankan.');
         return self::SUCCESS;

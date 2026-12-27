@@ -191,7 +191,7 @@ final class Ledger
     public function expense(string $date, ?string $due, string $vendor, string $description, int $amount, int $account, ?int $cash): int
     {
         if ($due !== null && $due < $date) throw new InputError('Jatuh tempo mendahului tanggal transaksi.');
-        $this->requireRow("SELECT id FROM accounts WHERE id=? AND cash=0 AND type IN ('expense','asset') AND COALESCE(system_key,'')<>'receivable'", [$account]);
+        $this->requireRow("SELECT id FROM accounts WHERE id=? AND cash=0 AND type IN ('expense','asset') AND COALESCE(system_key,'') NOT IN ('receivable','accumulated_depreciation')", [$account]);
         $number = $this->next('PGN', $date);
         $id = $this->insert('INSERT INTO expenses(number,date,due_date,vendor,description,amount,account_id,cash_account_id) VALUES (?,?,?,?,?,?,?,?)',
             [$number, $date, $due, $vendor, $description, $amount, $account, $cash]);
@@ -226,6 +226,9 @@ final class Ledger
             'expense_payment' => ['expense_payments', null, null],
         };
         $this->requireRow("SELECT id FROM $table WHERE id=? AND void_date IS NULL", [$id]);
+        if ($source === 'expense' && $this->one('SELECT id FROM fixed_assets WHERE expense_id=? AND void_date IS NULL', [$id])) {
+            throw new InputError('Pengeluaran ini terhubung ke aset tetap. Batalkan perolehan dari detail aset.');
+        }
         if ($payments && $this->one("SELECT id FROM $payments WHERE $link=? AND (void_date IS NULL OR void_date>?)", [$id, $date])) {
             throw new InputError('Balikkan pembayaran terkait terlebih dahulu, dengan tanggal yang sama atau lebih awal.');
         }

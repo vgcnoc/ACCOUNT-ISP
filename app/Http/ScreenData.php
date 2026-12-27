@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Accounting\CashBook;
+use App\Accounting\FixedAssets;
 use App\Accounting\InputError;
 use App\Accounting\Ledger;
 use DateTimeImmutable;
@@ -27,6 +29,15 @@ final class ScreenData
             'journal_new' => $this->journalNew($ledger),
             'journal' => $this->journalDetail($ledger, $id),
             'accounts' => ['rows' => $ledger->balance(bookDate())],
+            'assets' => $this->assets($ledger),
+            'asset_new' => $this->assetNew($ledger),
+            'asset' => $this->asset($ledger, $id),
+            'depreciation' => $this->depreciation($ledger),
+            'cash_book' => ['transfers' => (new CashBook($ledger))->transfers(), 'reconciliations' => (new CashBook($ledger))->reconciliations()],
+            'cash_transfer' => ['cashAccounts' => cashOptions($ledger)],
+            'cash_transfer_detail' => ['transfer' => (new CashBook($ledger))->transfers($id)[0] ?? throw new InputError('Transfer tidak ditemukan.')],
+            'reconcile' => $this->reconcile($ledger),
+            'reconciliation' => $this->reconciliation($ledger, $id),
             'dashboard' => $this->dashboard($ledger),
             default => [],
         };
@@ -99,7 +110,7 @@ final class ScreenData
 
     private function expenseNew(Ledger $ledger): array
     {
-        $accounts = $ledger->all("SELECT id,code || ' · ' || name name FROM accounts WHERE cash=0 AND type IN ('expense','asset') AND COALESCE(system_key,'')<>'receivable' ORDER BY code");
+        $accounts = $ledger->all("SELECT id,code || ' · ' || name name FROM accounts WHERE cash=0 AND type IN ('expense','asset') AND COALESCE(system_key,'') NOT IN ('receivable','accumulated_depreciation') ORDER BY code");
         return compact('accounts');
     }
 
@@ -109,7 +120,8 @@ final class ScreenData
         $journal = $ledger->requireRow("SELECT id,number FROM journals WHERE source='expense' AND source_id=?", [$id]);
         $remaining = $row['amount'] - $row['paid'];
         $payments = $ledger->all('SELECT p.*,a.name account FROM expense_payments p JOIN accounts a ON a.id=p.cash_account_id WHERE p.expense_id=? ORDER BY p.date DESC,p.id DESC', [$id]);
-        return compact('row', 'journal', 'remaining', 'payments');
+        $asset = $ledger->one('SELECT id,code FROM fixed_assets WHERE expense_id=? AND void_date IS NULL', [$id]);
+        return compact('row', 'journal', 'remaining', 'payments', 'asset');
     }
 
     private function journalsPage(Ledger $ledger): array
@@ -135,9 +147,69 @@ final class ScreenData
             'invoice' => ['invoice', $row['source_id']], 'expense' => ['expense', $row['source_id']],
             'payment' => ['invoice', $ledger->scalar('SELECT invoice_id FROM payments WHERE id=?', [$row['source_id']])],
             'expense_payment' => ['expense', $ledger->scalar('SELECT expense_id FROM expense_payments WHERE id=?', [$row['source_id']])],
+            'asset_opening' => ['asset', $row['source_id']],
+            'asset_depreciation' => ['asset', $ledger->scalar('SELECT asset_id FROM asset_depreciation WHERE id=?', [$row['source_id']])],
+            'asset_disposal' => ['asset', $ledger->scalar('SELECT asset_id FROM asset_disposals WHERE id=?', [$row['source_id']])],
+            'cash_transfer' => ['cash_transfer_detail', $row['source_id']],
             'reversal' => ['journal', $row['reversal_of']], default => null,
         };
         return compact('row', 'lines', 'reversed', 'related');
+    }
+
+    private function assets(Ledger $ledger): array
+    {
+        $all = (new FixedAssets($ledger))->rows(bookDate());
+        $states = ['active' => 'Aktif', 'pending' => 'Belum digunakan', 'depreciated' => 'Selesai disusutkan', 'disposed' => 'Dilepas', 'void' => 'Dibatalkan'];
+        $active = array_filter($all, static fn ($row) => !in_array($row['status'], ['disposed', 'void'], true));
+        $summary = ['cost' => array_sum(array_column($active, 'cost')), 'depreciation' => array_sum(array_column($active, 'accumulated')),
+            'value' => array_sum(array_column($active, 'book_value')), 'count' => count($active)];
+        $search = queryText('q');
+        $status = queryText('status');
+        $filtered = array_values(array_filter($all, static fn ($row) => ($status === '' || $row['status'] === $status)
+            && matchesSearch($search, $row['code'], $row['name'], $row['location'], $row['reference'], FixedAssets::CATEGORIES[$row['category']])));
+        [$rows, $current, $pages, $total, $perPage] = sliceRows($filtered);
+        return compact('rows', 'current', 'pages', 'total', 'perPage', 'states', 'summary');
+    }
+
+    private function assetNew(Ledger $ledger): array
+    {
+        $methods = ['cash' => 'Pembelian tunai', 'payable' => 'Pembelian kredit', 'existing' => 'Dari pengeluaran', 'opening' => 'Saldo awal'];
+        $method = queryText('method', 'cash');
+        if (!isset($methods[$method])) $method = 'cash';
+        $expenses = $method === 'existing' ? (new FixedAssets($ledger))->eligibleExpenses() : [];
+        return compact('methods', 'method', 'expenses');
+    }
+
+    private function asset(Ledger $ledger, int $id): array
+    {
+        $assets = new FixedAssets($ledger);
+        $asset = $assets->rows(bookDate(), $id)[0] ?? throw new InputError('Aset tetap tidak ditemukan.');
+        $history = $assets->history($id);
+        $hasDepreciation = count(array_filter($history, static fn ($row) => $row['period'] !== null && $row['void_date'] === null)) > 0;
+        return compact('asset', 'history', 'hasDepreciation');
+    }
+
+    private function depreciation(Ledger $ledger): array
+    {
+        $lastMonth = (new DateTimeImmutable(bookDate()))->modify('last day of previous month')->format('Y-m');
+        if (bookDate() === date('Y-m-t')) $lastMonth = date('Y-m');
+        $month = billingMonth(queryText('month', $lastMonth));
+        $pending = (new FixedAssets($ledger))->runDepreciation($month, false);
+        return compact('month', 'lastMonth', 'pending');
+    }
+
+    private function reconcile(Ledger $ledger): array
+    {
+        $account = whole(queryText('account', (string) $ledger->system('bank')));
+        $date = day(queryText('date', bookDate()));
+        return (new CashBook($ledger))->reconciliationPreview($account, $date) + compact('account', 'date');
+    }
+
+    private function reconciliation(Ledger $ledger, int $id): array
+    {
+        $cash = new CashBook($ledger);
+        $record = $cash->reconciliations($id)[0] ?? throw new InputError('Rekonsiliasi tidak ditemukan.');
+        return ['record' => $record, 'matches' => $cash->matchedLines($id)];
     }
 
     private function dashboard(Ledger $ledger): array
@@ -182,12 +254,15 @@ final class ScreenData
 
     private function periodTotals(Ledger $ledger, string $from, string $to): array
     {
-        $period = ['revenue' => 0, 'expense' => 0];
+        $period = ['revenue' => 0, 'expense' => 0, 'other' => 0];
         foreach ($ledger->balance($to, $from) as $row) {
             if ($row['type'] === 'revenue') $period['revenue'] += $row['credit'] - $row['debit'];
-            if ($row['type'] === 'expense') $period['expense'] += $row['debit'] - $row['credit'];
+            if ($row['type'] === 'expense') {
+                if ($row['system_key'] === 'asset_disposal') $period['other'] += $row['credit'] - $row['debit'];
+                else $period['expense'] += $row['debit'] - $row['credit'];
+            }
         }
-        $period['profit'] = $period['revenue'] - $period['expense'];
+        $period['profit'] = $period['revenue'] - $period['expense'] + $period['other'];
         return $period;
     }
 }

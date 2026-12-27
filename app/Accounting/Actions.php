@@ -21,6 +21,52 @@ final class Actions
     {
         return $ledger->atomic(function () use ($ledger, $action, $data): array {
             switch ($action) {
+                case 'register_asset':
+                    return ['asset', 'Aset dan jurnal perolehannya tersimpan.', (new FixedAssets($ledger))->register($data)];
+
+                case 'update_asset_profile':
+                    $id = whole($data['id'] ?? '');
+                    (new FixedAssets($ledger))->updateProfile($id, $data);
+                    return ['asset', 'Identitas aset disimpan.', $id];
+
+                case 'post_depreciation':
+                    $entries = (new FixedAssets($ledger))->runDepreciation(billingMonth($data['month'] ?? ''), true);
+                    return ['depreciation', $entries ? count($entries).' jurnal penyusutan diposting.' : 'Tidak ada penyusutan yang perlu diposting untuk periode ini.'];
+
+                case 'dispose_asset':
+                    $id = whole($data['id'] ?? '');
+                    (new FixedAssets($ledger))->dispose($id, $data);
+                    return ['asset', 'Pelepasan dan jurnal terkait sudah diposting.', $id];
+
+                case 'reverse_depreciation':
+                case 'reverse_disposal':
+                case 'cancel_asset':
+                    $id = whole($data['id'] ?? '');
+                    $assets = new FixedAssets($ledger);
+                    $reason = field($data, 'reason');
+                    match ($action) {
+                        'reverse_depreciation' => $assets->reverseDepreciation($id, $reason),
+                        'reverse_disposal' => $assets->reverseDisposal($id, $reason),
+                        'cancel_asset' => $assets->cancel($id, day($data['date'] ?? ''), $reason),
+                    };
+                    return ['asset', 'Koreksi aset dicatat dengan jurnal pembalik.', $id];
+
+                case 'cash_transfer':
+                    return ['cash_transfer_detail', 'Transfer kas dan jurnal tersimpan.', (new CashBook($ledger))->transfer($data)];
+
+                case 'reverse_cash_transfer':
+                    $id = whole($data['id'] ?? '');
+                    (new CashBook($ledger))->reverseTransfer($id, day($data['date'] ?? ''), field($data, 'reason'));
+                    return ['cash_transfer_detail', 'Jurnal pembalik transfer diposting.', $id];
+
+                case 'reconcile_cash':
+                    return ['reconciliation', 'Rekonsiliasi kas atau bank tersimpan.', (new CashBook($ledger))->reconcile($data)];
+
+                case 'reopen_reconciliation':
+                    $id = whole($data['id'] ?? '');
+                    (new CashBook($ledger))->reopen($id, field($data, 'reason'));
+                    return ['reconciliation', 'Rekonsiliasi dibuka kembali dan pencocokan dapat diulang.', $id];
+
                 case 'save_customer':
                     $id = whole($data['id'] ?? 0, 0);
                     $email = field($data, 'email', 160, false);

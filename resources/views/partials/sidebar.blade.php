@@ -3,12 +3,14 @@
     $active = match ($screen) {
         'invoice', 'invoice_new', 'recurring' => 'invoices', 'customer', 'customer_edit' => 'customers',
         'plan_edit' => 'plans', 'expense', 'expense_new' => 'expenses', 'journal', 'journal_new' => 'journals',
-        'account_new' => 'accounts', default => $screen,
+        'account_new' => 'accounts', 'asset_new', 'asset', 'depreciation' => 'assets',
+        'cash_transfer', 'cash_transfer_detail', 'reconcile', 'reconciliation' => 'cash_book', default => $screen,
     };
     $navigation = [
         'UTAMA' => ['dashboard' => ['Ringkasan', 'dashboard']],
         'PENAGIHAN' => ['invoices' => ['Tagihan pelanggan', 'invoice'], 'customers' => ['Pelanggan', 'users'], 'plans' => ['Paket layanan', 'wifi']],
-        'AKUNTANSI' => ['expenses' => ['Pengeluaran', 'wallet'], 'journals' => ['Jurnal umum', 'book'], 'accounts' => ['Bagan akun', 'ledger'], 'reports' => ['Laporan keuangan', 'chart']],
+        'AKUNTANSI' => ['expenses' => ['Pengeluaran', 'invoice'], 'assets' => ['Aset tetap', 'building'], 'cash_book' => ['Kas dan bank', 'wallet'],
+            'journals' => ['Jurnal umum', 'book'], 'ledger_page' => ['Buku besar', 'ledger'], 'accounts' => ['Bagan akun', 'filter'], 'reports' => ['Laporan keuangan', 'chart']],
         'SISTEM' => ['settings' => ['Pengaturan', 'settings']],
     ];
 @endphp

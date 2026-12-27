@@ -15,15 +15,21 @@ final class ReportController
     {
         $workspace = $request->attributes->get(Workspace::class);
         $ledger = $workspace->ledger;
-        $type = queryText('type', 'income');
+        $type = $request->routeIs('ledger_page') ? 'ledger' : queryText('type', 'income');
         if (!isset(reportNames()[$type])) $type = 'income';
-        $periodReport = in_array($type, ['income', 'ledger', 'cash'], true);
+        $periodReport = in_array($type, ['income', 'trial', 'ledger', 'cash', 'depreciation'], true);
         $to = min(day(queryText('to', bookDate())), bookDate());
         $startOfMonth = substr($to, 0, 7).'-01';
         $from = $periodReport ? day(queryText('from', $startOfMonth)) : $startOfMonth;
         if ($from > $to) throw new InputError('Tanggal mulai laporan harus sebelum atau sama dengan tanggal akhir.');
-        $account = $type === 'ledger' ? whole(queryText('account', (string) $ledger->system('bank'))) : 0;
-        [$labels, $currency, $rows] = $reports->build($ledger, $type, $from, $to, $account);
+        $account = match ($type) {
+            'ledger' => whole(queryText('account', (string) $ledger->system('bank'))),
+            'cash' => whole(queryText('account', '0'), 0),
+            default => 0,
+        };
+        $report = $reports->build($ledger, $type, $from, $to, $account);
+        [$labels, $currency, $rows] = $report;
+        $journals = $report[3] ?? [];
         $params = ['type' => $type, 'from' => $from, 'to' => $to, 'account' => $account];
 
         if ($request->query('export') === 'csv') {
@@ -42,8 +48,12 @@ final class ReportController
             }, "neraca-$type-$to.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        $accountOptions = $type === 'ledger'
-            ? fieldOptions($ledger->all("SELECT id,code || ' · ' || name name FROM accounts ORDER BY code")) : [];
-        return ScreenController::page($workspace, 'reports', compact('type', 'periodReport', 'from', 'to', 'account', 'labels', 'currency', 'rows', 'params', 'accountOptions'));
+        $accountOptions = match ($type) {
+            'ledger' => fieldOptions($ledger->all("SELECT id,code || ' · ' || name name FROM accounts ORDER BY code")),
+            'cash' => [0 => 'Gabungan kas dan bank'] + array_column($ledger->all('SELECT id,name FROM accounts WHERE cash=1 ORDER BY code'), 'name', 'id'),
+            default => [],
+        };
+        $reportRoute = $type === 'ledger' ? 'ledger_page' : 'reports';
+        return ScreenController::page($workspace, $reportRoute, compact('type', 'periodReport', 'from', 'to', 'account', 'labels', 'currency', 'rows', 'params', 'accountOptions', 'journals', 'reportRoute'));
     }
 }

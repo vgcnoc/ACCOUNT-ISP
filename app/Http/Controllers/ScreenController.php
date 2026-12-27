@@ -17,6 +17,9 @@ final class ScreenController
         'expenses' => 'Pengeluaran', 'expense_new' => 'Pengeluaran', 'expense' => 'Pengeluaran',
         'journals' => 'Jurnal umum', 'journal_new' => 'Jurnal umum', 'journal' => 'Jurnal umum',
         'accounts' => 'Bagan akun', 'account_new' => 'Bagan akun', 'reports' => 'Laporan keuangan', 'settings' => 'Pengaturan',
+        'assets' => 'Aset tetap', 'asset' => 'Aset tetap', 'asset_new' => 'Aset tetap', 'depreciation' => 'Penyusutan aset',
+        'ledger_page' => 'Buku besar', 'cash_book' => 'Kas dan bank', 'cash_transfer' => 'Kas dan bank', 'cash_transfer_detail' => 'Kas dan bank',
+        'reconcile' => 'Rekonsiliasi kas', 'reconciliation' => 'Rekonsiliasi kas',
     ];
 
     public function __invoke(Request $request, ScreenData $data): View|RedirectResponse
@@ -26,13 +29,13 @@ final class ScreenController
         $legacy = queryText('page');
         if ($screen === 'dashboard' && in_array($legacy, [...array_keys(self::TITLES), 'login', 'setup'], true)) {
             $parameters = array_filter($request->only(['id', 'customer', 'month', 'q', 'status', 'p', 'type', 'from', 'to', 'account', 'print', 'export']), 'is_scalar');
-            if (!in_array($legacy, ['invoice', 'customer', 'expense', 'journal'], true) || (int) ($parameters['id'] ?? 0) > 0) {
+            if (!in_array($legacy, ['invoice', 'customer', 'expense', 'journal', 'asset', 'cash_transfer_detail', 'reconciliation'], true) || (int) ($parameters['id'] ?? 0) > 0) {
                 return redirect()->route($legacy, $parameters);
             }
         }
         $canWrite = $workspace->can('write-accounting');
         $id = (int) $request->route('id', 0);
-        $writable = ['customer_edit', 'plan_edit', 'invoice_new', 'recurring', 'expense_new', 'journal_new', 'account_new'];
+        $writable = ['customer_edit', 'plan_edit', 'invoice_new', 'recurring', 'expense_new', 'journal_new', 'account_new', 'asset_new', 'cash_transfer', 'reconcile'];
         if (in_array($screen, $writable, true) && !$canWrite) {
             return redirect()->route('dashboard')->with('error', 'Akun ini hanya dapat melihat data dan laporan.');
         }

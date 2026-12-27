@@ -44,6 +44,19 @@
         button.addEventListener('click', () => window.print());
     });
 
+    const reconciliation = document.querySelector('[data-reconciliation]');
+    if (reconciliation) {
+        const statement = reconciliation.querySelector('[name="statement"]');
+        const update = () => {
+            const matched = [...reconciliation.querySelectorAll('[data-net]:checked')]
+                .reduce((total, line) => total + Number(line.dataset.net), Number(reconciliation.dataset.opening));
+            reconciliation.querySelector('[data-cleared-balance]').textContent = rupiah(matched);
+            reconciliation.querySelector('[data-cleared-difference]').textContent = statement.value === '' ? '—' : rupiah(Number(statement.value) - matched);
+        };
+        reconciliation.addEventListener('input', update);
+        update();
+    }
+
     const expenseMethod = document.querySelector('select[name="method"]');
     if (expenseMethod) {
         const cash = document.querySelector('[data-expense-cash]');

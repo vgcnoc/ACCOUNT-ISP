@@ -24,7 +24,7 @@ final class AccountingController
         if (!is_string($fallback) || !isset(ScreenController::TITLES[$fallback])) $fallback = 'dashboard';
         $fallbackId = $request->input('return_id', $request->route('id') ?? $request->input('id', 0));
         $fallbackId = is_scalar($fallbackId) ? max((int) $fallbackId, 0) : 0;
-        if (!$fallbackId && in_array($fallback, ['customer', 'invoice', 'expense', 'journal'], true)) $fallback = 'dashboard';
+        if (!$fallbackId && in_array($fallback, ['customer', 'invoice', 'expense', 'journal', 'asset', 'cash_transfer_detail', 'reconciliation'], true)) $fallback = 'dashboard';
 
         try {
             $nonce = field($request->all(), 'request_id', 24);
@@ -46,7 +46,8 @@ final class AccountingController
             }
             $submissions[$nonce] = [$screen, (int) $id];
             $request->session()->put('accounting.submissions', array_slice($submissions, -60, preserve_keys: true));
-            return $this->toScreen($screen, (int) $id)->with('success', $message);
+            $query = $operation === 'post_depreciation' ? ['month' => $data['month']] : [];
+            return $this->toScreen($screen, (int) $id, $query)->with('success', $message);
         } catch (InputError $error) {
             $message = $error->getMessage();
         } catch (QueryException $error) {
@@ -54,12 +55,27 @@ final class AccountingController
             $message = str_contains($error->getMessage(), 'UNIQUE constraint failed')
                 ? 'Kode atau nama tersebut sudah dipakai.' : 'Data belum disimpan. Silakan coba kembali.';
         }
-        return $this->toScreen($fallback, $fallbackId)->with('error', $message);
+        $query = match ($fallback) {
+            'reconcile' => $request->only(['account', 'date']),
+            'asset_new' => $request->only('method'),
+            'depreciation' => $request->only('month'),
+            default => [],
+        };
+        $response = $this->toScreen($fallback, $fallbackId, array_filter($query, 'is_scalar'))->with('error', $message);
+        $fields = match ($fallback) {
+            'asset_new' => ['name', 'category', 'location', 'reference', 'expense', 'acquired_on', 'cost', 'recognized_on', 'opening_depreciation', 'vendor', 'cash', 'due_date', 'in_service_on', 'residual', 'useful_months'],
+            'cash_transfer' => ['date', 'from', 'to', 'amount', 'reference'],
+            'reconcile' => ['statement', 'notes', 'lines'],
+            default => [],
+        };
+        if ($fields) $response->withInput(array_filter($request->only($fields), static fn ($value, $key) => is_scalar($value) || ($key === 'lines' && is_array($value)), ARRAY_FILTER_USE_BOTH));
+        return $response;
     }
 
-    private function toScreen(string $screen, int $id): RedirectResponse
+    private function toScreen(string $screen, int $id, array $query = []): RedirectResponse
     {
         $route = app('router')->getRoutes()->getByName($screen);
-        return redirect()->route($screen, $id && in_array('id', $route->parameterNames(), true) ? ['id' => $id] : [], 303);
+        $parameters = $id && in_array('id', $route->parameterNames(), true) ? ['id' => $id] : [];
+        return redirect()->route($screen, $parameters + $query, 303);
     }
 }

@@ -147,12 +147,15 @@ function sliceRows(array $rows, int $perPage = 25): array
 
 function journalSources(): array
 {
-    return ['manual' => 'Jurnal umum', 'invoice' => 'Tagihan', 'payment' => 'Penerimaan', 'expense' => 'Pengeluaran', 'expense_payment' => 'Pembayaran utang', 'reversal' => 'Pembalik'];
+    return ['manual' => 'Jurnal umum', 'invoice' => 'Tagihan', 'payment' => 'Penerimaan', 'expense' => 'Pengeluaran',
+        'expense_payment' => 'Pembayaran utang', 'asset_opening' => 'Saldo awal aset', 'asset_depreciation' => 'Penyusutan aset',
+        'asset_disposal' => 'Pelepasan aset', 'cash_transfer' => 'Transfer kas', 'reversal' => 'Pembalik'];
 }
 
 function reportNames(): array
 {
-    return ['income' => 'Laba rugi', 'balance' => 'Neraca', 'trial' => 'Neraca saldo', 'ledger' => 'Buku besar', 'cash' => 'Mutasi kas', 'aging' => 'Umur piutang', 'payables' => 'Utang pemasok'];
+    return ['income' => 'Laba rugi', 'balance' => 'Neraca', 'trial' => 'Neraca saldo', 'ledger' => 'Buku besar', 'cash' => 'Mutasi kas',
+        'aging' => 'Umur piutang', 'payables' => 'Utang pemasok', 'assets' => 'Register aset', 'depreciation' => 'Penyusutan aset'];
 }
 
 
