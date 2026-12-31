@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#f7f8fc">
     <title>{{ $title }} · {{ config('app.name') }}</title>
     <link rel="icon" href="{{ asset('assets/favicon.svg') }}" type="image/svg+xml">
-    <link rel="stylesheet" href="{{ asset('assets/app.css').'?v=3' }}">
-    <script src="{{ asset('assets/app.js').'?v=3' }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('assets/app.css').'?v=6' }}">
+    <script src="{{ asset('assets/app.js').'?v=6' }}" defer></script>
 </head>
 <body class="{{ $layout ?? 'app' }}-layout">
     @yield('body')

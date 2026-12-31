@@ -5,7 +5,7 @@ if ($print) {
         return;
     }
     $remaining = $row['total'] - $row['paid'];
-    pageTitle($row['number'], 'Tagihan pelanggan · ' . $row['customer'], btn('Kembali', screenUrl('invoices'), '', 'arrow-left') . btn('Lihat jurnal', screenUrl('journal', ['id' => $journal['id']]), '', 'book') . btn('Cetak', printableLink($row), 'primary', 'print'));
+    pageTitle($row['number'], 'Tagihan pelanggan · ' . $row['customer'], btn('Kembali', screenUrl('invoices'), '', 'arrow-left') . btn('Lihat jurnal', screenUrl('journal', ['id' => $journal['id']]), '', 'book') . ($canWrite && !$row['void_date'] ? recordActions('invoice', $id) : '').btn('Cetak', printableLink($row), 'primary', 'print'));
     echo '<div class="detail-grid"><div class="detail-main">';
     invoiceDocument($row, $items);
     paymentHistory($payments, 'payment', 'invoice', $id, $canWrite && !$row['void_date']);

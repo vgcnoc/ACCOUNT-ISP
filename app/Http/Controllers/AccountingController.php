@@ -15,6 +15,11 @@ final class AccountingController
     {
         $workspace = $request->attributes->get(Workspace::class);
         $operation = $request->route('operation');
+        if ($operation === 'manage_record') {
+            $kind = $request->input('kind');
+            if (!is_string($kind) || trim($kind) !== $kind) abort(400);
+            if ($kind === 'user' && (!$workspace->can('manage-workspace') || $workspace->demo)) abort(403);
+        }
         $ownerActions = ['close_month', 'save_company', 'lock_period', 'add_user', 'toggle_user'];
         if (!$workspace->can('write-accounting') && $operation !== 'change_password') abort(403);
         if (in_array($operation, $ownerActions, true) && !$workspace->can('manage-workspace')) abort(403);
@@ -24,7 +29,7 @@ final class AccountingController
         if (!is_string($fallback) || !isset(ScreenController::TITLES[$fallback])) $fallback = 'dashboard';
         $fallbackId = $request->input('return_id', $request->route('id') ?? $request->input('id', 0));
         $fallbackId = is_scalar($fallbackId) ? max((int) $fallbackId, 0) : 0;
-        if (!$fallbackId && in_array($fallback, ['customer', 'invoice', 'expense', 'journal', 'asset', 'cash_transfer_detail', 'reconciliation'], true)) $fallback = 'dashboard';
+        if (!$fallbackId && in_array($fallback, ['record', 'customer', 'invoice', 'expense', 'journal', 'asset', 'cash_transfer_detail', 'reconciliation'], true)) $fallback = 'dashboard';
 
         try {
             $nonce = field($request->all(), 'request_id', 24);
@@ -60,6 +65,7 @@ final class AccountingController
                 ? 'Kode atau nama tersebut sudah dipakai.' : 'Data belum disimpan. Silakan coba kembali.';
         }
         $query = match ($fallback) {
+            'record' => $request->only(['kind', 'mode']),
             'reconcile' => $request->only(['account', 'date']),
             'asset_new' => $request->only('method'),
             'opening' => $request->only('kind'),
@@ -68,6 +74,10 @@ final class AccountingController
             default => [],
         };
         $response = $this->toScreen($fallback, $fallbackId, array_filter($query, 'is_scalar'))->with('error', $message);
+        if ($fallback === 'record') {
+            $values = $request->except(['_token','request_id','password','current_password','password_confirmation','confirm','carry','version']);
+            return $response->withInput(array_filter($values, static fn ($v) => is_scalar($v) || (is_array($v) && array_is_list($v) && !array_filter($v, 'is_array'))));
+        }
         $fields = match ($fallback) {
             'opening' => ['customer', 'vendor', 'date', 'due_date', 'amount', 'reference'],
             'asset_new' => ['name', 'category', 'location', 'reference', 'expense', 'acquired_on', 'cost', 'recognized_on', 'opening_depreciation', 'vendor', 'cash', 'due_date', 'in_service_on', 'residual', 'useful_months'],

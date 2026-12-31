@@ -115,6 +115,10 @@ final class Ledger
         if ($original['reversal_of'] || $this->one('SELECT id FROM journals WHERE reversal_of=?', [$original['id']])) {
             throw new InputError('Jurnal ini sudah dibalik atau merupakan jurnal pembalik.');
         }
+        if ($this->one('SELECT 1 FROM journal_lines l JOIN cash_reconciliation_lines m ON m.journal_line_id=l.id
+            WHERE l.journal_id=? AND m.released=0 LIMIT 1', [$original['id']])) {
+            throw new InputError('Mutasi ini sudah dicocokkan. Buka kembali rekonsiliasi terkait sebelum mengoreksi transaksi.');
+        }
         $lines = array_map(static fn(array $line): array => [(int) $line['account_id'], (int) $line['credit'], (int) $line['debit']],
             $this->all('SELECT account_id,debit,credit FROM journal_lines WHERE journal_id=? ORDER BY id', [$original['id']]));
         return $this->journal($date, 'Pembalik ' . $original['number'] . ' · ' . $reason, 'reversal', null, $lines, (int) $original['id']);
@@ -127,7 +131,7 @@ final class Ledger
         $client = $this->requireRow('SELECT name,address,email FROM customers WHERE id=?', [$customer]);
         $company = [];
         foreach (['company', 'address', 'email', 'phone', 'payment_info'] as $key) $company[$key] = $this->setting($key);
-        $snapshot = json_encode(['client' => $client, 'company' => $company], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+        $snapshot = json_encode(['client' => $client, 'company' => $company, 'rates' => array_column($items, 'rate')], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
         $subtotal = 0;
         $tax = 0;
         foreach ($items as &$item) {
@@ -234,7 +238,8 @@ final class Ledger
         if ($source === 'expense' && $this->one('SELECT id FROM fixed_assets WHERE expense_id=? AND void_date IS NULL', [$id])) {
             throw new InputError('Pengeluaran ini terhubung ke aset tetap. Batalkan perolehan dari detail aset.');
         }
-        if ($payments && $this->one("SELECT id FROM $payments WHERE $link=? AND (void_date IS NULL OR void_date>?)", [$id, $date])) {
+        // A same-day reversed receipt never contributed to an end-of-day balance.
+        if ($payments && $this->one("SELECT id FROM $payments WHERE $link=? AND (void_date IS NULL OR (void_date>? AND void_date<>date))", [$id, $date])) {
             throw new InputError('Balikkan pembayaran terkait terlebih dahulu, dengan tanggal yang sama atau lebih awal.');
         }
         if (in_array($source, ['payment', 'expense_payment'], true)) {

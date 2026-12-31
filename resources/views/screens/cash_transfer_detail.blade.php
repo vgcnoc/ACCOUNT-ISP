@@ -1,6 +1,6 @@
 @php
     pageTitle($transfer['number'], 'Transfer kas dan bank', btn('Kembali', route('cash_book'), '', 'arrow-left')
-        .btn('Lihat jurnal', route('journal', ['id' => $transfer['journal_id']]), '', 'book'));
+        .btn('Lihat jurnal', route('journal', ['id' => $transfer['journal_id']]), '', 'book').($canWrite && !$transfer['void_date'] ? recordActions('cash_transfer', $id) : ''));
 @endphp
 <section class="panel form-panel narrow">
     <div class="section-title"><h2>Rincian transfer</h2>{!! $transfer['void_date'] ? badge('void', 'Dibalik') : badge('paid', 'Diposting') !!}</div>

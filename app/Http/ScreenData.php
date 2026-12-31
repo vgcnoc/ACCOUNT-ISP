@@ -7,6 +7,7 @@ use App\Accounting\CashBook;
 use App\Accounting\FixedAssets;
 use App\Accounting\InputError;
 use App\Accounting\Ledger;
+use App\Accounting\RecordManager;
 use App\Accounting\PeriodReview;
 use DateTimeImmutable;
 
@@ -15,6 +16,7 @@ final class ScreenData
     public function for(string $screen, Ledger $ledger, int $id = 0): array
     {
         return match ($screen) {
+            'record' => $this->record($ledger, $id),
             'invoices' => $this->invoicesPage($ledger),
             'invoice_new' => $this->invoiceNew($ledger),
             'invoice' => $this->invoiceDetail($ledger, $id),
@@ -41,6 +43,22 @@ final class ScreenData
             'reconciliation' => $this->reconciliation($ledger, $id),
             'dashboard' => $this->dashboard($ledger),
             'review' => (new PeriodReview($ledger))->inspect(queryText('month', PeriodReview::latest())),
+            default => [],
+        };
+    }
+
+    private function record(Ledger $ledger, int $id): array
+    {
+        $state = (new RecordManager($ledger))->inspect(queryText('kind'), $id, queryText('mode', 'edit'));
+        if ($state['delete'] || $state['blocked']) return $state;
+        $row = $state['row'];
+        return $state + match ($state['kind']) {
+            'invoice' => ['customers' => $ledger->all('SELECT id,name FROM customers WHERE active=1 OR id=? ORDER BY name', [$row['customer_id']])],
+            'expense' => $this->expenseNew($ledger),
+            'subscription' => ['plans' => $ledger->all('SELECT id,name FROM plans WHERE active=1 OR id=? ORDER BY name', [$row['plan_id']])],
+            'manual' => $this->journalNew($ledger),
+            'reconciliation' => ['matches' => (new CashBook($ledger))->matchedLines($id),
+                'available' => (new CashBook($ledger))->reconciliationPreview($row['account_id'], $row['date'])['lines']],
             default => [],
         };
     }
@@ -128,7 +146,7 @@ final class ScreenData
 
     private function journalsPage(Ledger $ledger): array
     {
-        $rows = $ledger->all('SELECT j.*,COALESCE(SUM(l.debit),0) total FROM journals j JOIN journal_lines l ON l.journal_id=j.id GROUP BY j.id ORDER BY j.date DESC,j.id DESC');
+        $rows = $ledger->all('SELECT j.*, (SELECT id FROM journals r WHERE r.reversal_of=j.id) reversed_id,COALESCE(SUM(l.debit),0) total FROM journals j JOIN journal_lines l ON l.journal_id=j.id GROUP BY j.id ORDER BY j.date DESC,j.id DESC');
         $rows = array_values(array_filter($rows, static fn($row) => matchesSearch(queryText('q'), $row['number'], $row['description']) && (queryText('status') === '' || $row['source'] === queryText('status'))));
         [$rows, $current, $pages, $total, $perPage] = sliceRows($rows);
         return compact('rows', 'current', 'pages', 'total', 'perPage');
@@ -258,7 +276,10 @@ final class ScreenData
         for ($i = 0; $i < 6; $i++) $months[$chartStart->modify("+$i months")->format('Y-m')] = $i;
         foreach ($ledger->all("SELECT j.date, SUM(l.debit-l.credit) net FROM journal_lines l
             JOIN accounts a ON a.id=l.account_id AND a.cash=1 JOIN journals j ON j.id=l.journal_id
-            WHERE j.date BETWEEN ? AND ? GROUP BY j.id", [$chartStart->format('Y-m-d'), $end]) as $entry) {
+            WHERE j.date BETWEEN ? AND ? AND NOT EXISTS (
+                SELECT 1 FROM journals r JOIN journals o ON o.id=r.reversal_of
+                WHERE o.id=COALESCE(j.reversal_of,j.id) AND r.date=o.date
+            ) GROUP BY j.id", [$chartStart->format('Y-m-d'), $end]) as $entry) {
             $index = $months[substr($entry['date'], 0, 7)];
             $cashIn[$index] += max(0, $entry['net']);
             $cashOut[$index] += max(0, -$entry['net']);

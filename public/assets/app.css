@@ -349,6 +349,45 @@ tbody tr:hover { background: #fcfbff; }
     tr, .paper-top, .paper-info, .paper-totals { break-inside: avoid; }
 }
 
+/* Row controls remain reachable when wide tables scroll. */
+.record-actions { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.record-actions .edit-record { color: var(--accent-dark); background: #f5f8ff; border-color: #dce6fb; }
+.record-actions .btn { font-size: 12px; font-weight: 620; padding: 6px 9px; gap: 5px; }
+.record-actions .btn svg { width: 14px; height: 14px; }
+.record-actions .edit-record:hover { background: #e4edff; }
+.actions-col { position: sticky; right: 0; width: 1%; text-align: right; white-space: nowrap; z-index: 1; }
+td.actions-col { background: white; }
+tr:hover td.actions-col { background: #f7faff; }
+.actions-col::before { position: absolute; inset: 0 auto 0 -6px; width: 6px; background: linear-gradient(90deg, transparent, #11234608); content: ""; }
+.actions-col form { display: inline; margin-left: 5px; }
+@media screen and (max-width: 1100px) {
+    .page-heading:has(.record-actions) { flex-wrap: wrap; }
+}
+@media screen and (max-width: 650px) {
+    .actions-col:last-child { padding-inline: 7px; }
+    .actions-col .record-actions { gap: 4px; }
+    .actions-col .record-actions .btn { padding: 6px 7px; min-height: 33px; }
+    .actions-col .record-actions .btn svg { display: none; }
+    .actions-col .btn { font-size: 11px; }
+}
+@media screen {
+    .action-table { container-type: inline-size; }
+    @container (max-width: 570px) {
+        .action-table table, .action-table tbody { display: block; }
+        .action-table thead { display: none; }
+        .action-table tr { display: grid; gap: 7px; padding: 14px; border-top: 1px solid var(--line); }
+        .action-table tr td:nth-child(n) { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 9px; border: none; padding: 0; width: 100%; overflow-wrap: anywhere; min-width: 0; }
+        .action-table tr td:not(:first-child):not(.actions-col)::before { content: attr(data-column); color: var(--muted); font-weight: 400; font-size: 11.5px; }
+        .action-table tr td:first-child { font-weight: 680; margin-bottom: 3px; }
+        .action-table .table-person { white-space: normal; }
+        .action-table tr td.actions-col { position: static; justify-content: end; padding-top: 4px; }
+        .action-table .actions-col::before { content: none; }
+        .action-table .actions-col .record-actions .btn { padding-inline: 12px; font-size: 12px; }
+        .action-table .actions-col .record-actions .btn svg { display: inline; }
+    }
+}
+@media print { .quick-actions, .record-actions, .actions-col { display: none !important; } }
+
 /* Navigation and workspace */
 .sidebar { background: #101e36; color: #fff; border: 0; padding: 22px 14px 0; scrollbar-width: thin; scrollbar-color: #374661 transparent; }
 .sidebar .brand { margin: 0 0 22px 9px; }
@@ -528,6 +567,15 @@ th, td { border-color: #ecf0f5; }
     .main-report td:nth-child(2) { font-weight: 650; }
 }
 .recent-panel { container-type: inline-size; }
+.quick-actions { display: inline-flex; gap: 3px; color: var(--accent); }
+.quick-actions .icon-button:first-child { color: var(--accent); }
+.quick-actions .icon-button:last-child { color: var(--red); }
+.quick-actions .icon-button:last-child:hover { background: #fff1f2; }
+.recent-panel .actions-col { padding-inline: 7px 12px; }
+@container (min-width: 676px) and (max-width: 810px) {
+    .recent-panel td, .recent-panel th { padding-inline: 9px; }
+    .recent-panel .customer-avatar { display: none; }
+}
 @container (max-width: 675px) {
     .recent-panel .invoice-table, .recent-panel tbody { display: block; }
     .recent-panel thead, .recent-panel .customer-avatar, .recent-panel .row-action { display: none; }
@@ -538,8 +586,9 @@ th, td { border-color: #ecf0f5; }
     .recent-panel td:nth-child(5) { text-align: right; grid-column: 2; grid-row: 2; }
     .recent-panel .table-person { white-space: normal; font-weight: 640; overflow-wrap: anywhere; }
     .recent-panel .invoice-number, .recent-panel .nowrap { font-size: 11px; }
-    .recent-panel .invoice-number::after { position: absolute; inset: 0; content: ""; }
-    .recent-panel .nowrap { grid-column: 1 / -1; }
+    .recent-panel .actions-col { grid-column: 2; grid-row: 3; justify-self: end; width: auto; }
+    .recent-panel .actions-col::before { content: none; }
+    .recent-panel .nowrap { grid-column: 1; grid-row: 3; }
     .recent-panel .nowrap::before { content: "Jatuh tempo "; }
 }
 @media screen {

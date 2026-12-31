@@ -1,6 +1,10 @@
 <?php
 $actions = btn('Kembali', screenUrl('journals'), '', 'arrow-left');
     if ($related) $actions .= btn('Buka transaksi sumber', screenUrl($related[0], ['id' => $related[1]]), '', 'arrow-up-right');
+    if ($canWrite && $row['source'] === 'manual' && !$reversed) $actions .= recordActions('manual', $id);
+    if ($canWrite && !$reversed && in_array($row['source'], ['invoice','expense','payment','expense_payment','cash_transfer'], true)) {
+        $actions .= recordActions($row['source'], $row['source_id']);
+    }
     pageTitle($row['number'], $row['description'], $actions);
     ?>
     <section class="panel"><div class="panel-heading"><div><h2>Rincian jurnal</h2><p>{{ idDate($row['date']) }} · {{ journalSources()[$row['source']] }}@if ($row['author'])  · {{ $row['author'] }}@endif </p></div>@if ($reversed) {!! btn('Buka jurnal pembalik', screenUrl('journal', ['id' => $reversed['id']]), 'small', 'arrow-up-right') !!}@endif </div>

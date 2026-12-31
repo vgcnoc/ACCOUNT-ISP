@@ -37,6 +37,15 @@ Untuk instalasi di luar komputer lokal, gunakan HTTPS, pertahankan `APP_DEBUG=fa
 - Gunakan **Buku besar** untuk saldo awal, mutasi, saldo berjalan, dan tautan ke jurnal per akun. **Laporan keuangan** mencakup laba rugi, neraca, neraca saldo awal/mutasi/akhir, mutasi kas gabungan atau per akun, umur piutang, umur utang, register aset, dan penyusutan. Semua laporan mendukung ekspor CSV.
 - Pemilik dapat mengelola periode terkunci, membuat akun akuntan atau pembaca, dan meninjau aktivitas. Pembalikan transaksi membuat jurnal baru dan mempertahankan jejak jurnal asal.
 
+## Edit dan hapus
+
+- Pemilik dan akuntan menggunakan kolom **Aksi** pada daftar atau tombol di detail. Pembaca hanya melihat data. Pengaturan pengguna hanya tersedia bagi pemilik di ruang perusahaan.
+- Pelanggan dan paket tanpa riwayat dapat dihapus permanen setelah konfirmasi. Jika sudah dipakai, aplikasi mengarsipkan data. Akhiri langganan aktif sebelum mengarsipkan pelanggan. Jika langganan sudah ditagih, isi tanggal berakhir melalui Edit. Tarif kontrak tetap terpisah dari harga paket.
+- Penghapusan akun hanya tersedia untuk akun tambahan tanpa riwayat. Akun sistem dan akun yang telah digunakan hanya dapat diganti namanya. Pengguna dapat dinonaktifkan dan diaktifkan kembali.
+- Edit transaksi membalik jurnal lama pada tanggal asal dan membuat dokumen pengganti. Hapus transaksi membuat jurnal pembalik pada tanggal yang dipilih di periode terbuka. Jurnal otomatis dikoreksi melalui sumbernya. Periksa tarif pajak saat mengedit tagihan lama karena tarif sebelum pembaruan ini dihitung dari nilai pajak yang sudah dibulatkan.
+- Pada edit tagihan dan utang berbayar, konfirmasikan pemindahan pembayaran aktif. Seluruh koreksi dibatalkan jika pembayaran tidak valid pada dokumen pengganti. Sebelum menghapus dokumen, batalkan pembayarannya terlebih dahulu. Mutasi yang sudah dicocokkan memerlukan pembukaan kembali rekonsiliasi. Hanya rekonsiliasi aktif terakhir per akun yang dapat dikoreksi.
+- Edit aset mengubah identitas, lokasi, kategori dan referensi. Koreksi nilai perolehan atau jadwal dilakukan melalui pembalikan dan pencatatan ulang dari detail aset. Balikkan pelepasan serta penyusutan aktif dalam urutan terbalik sebelum membatalkan perolehan.
+
 ## Laporan dan penutupan bulanan
 
 1. Buka **Laporan keuangan → Paket laporan**. Pilih tanggal dan pembanding. Rentang bulan penuh dibandingkan dengan jumlah bulan penuh sebelumnya. Rentang lainnya dibandingkan dengan jumlah hari yang sama. Pilihan tahun lalu menggunakan tanggal sepadan satu tahun sebelumnya. Klik nama akun untuk menelusuri buku besar.

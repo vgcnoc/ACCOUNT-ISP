@@ -17,10 +17,34 @@ final class Actions
         return [$name, strtolower($username), Hash::make($password)];
     }
 
+    public static function invoiceItems(array $data, array $recurring = []): array
+    {
+        $descriptions = $data['item_description'] ?? [];
+        if (!is_array($descriptions) || !array_is_list($descriptions) || count($descriptions) > max(30, count($recurring))) {
+            throw new InputError('Periksa jumlah baris tagihan.');
+        }
+        if ($recurring && count($descriptions) !== count($recurring)) throw new InputError('Jumlah baris langganan tidak boleh berubah.');
+        $items = [];
+        foreach ($descriptions as $i => $description) {
+            if (!$recurring && ($description === null || $description === '') && empty($data['price'][$i])) continue;
+            $items[] = [
+                'description' => field(['line' => $description], 'line'),
+                'quantity' => whole($data['quantity'][$i] ?? '', 1, 999),
+                'price' => whole($data['price'][$i] ?? '', 1, 999999999),
+                'rate' => taxRate($data['rate'][$i] ?? '0'),
+                'subscription' => $recurring[$i]['subscription_id'] ?? null,
+            ];
+        }
+        return $items;
+    }
+
     public function perform(Ledger $ledger, string $action, array $data): array
     {
         return $ledger->atomic(function () use ($ledger, $action, $data): array {
             switch ($action) {
+                case 'manage_record':
+                    return (new RecordManager($ledger))->apply($data);
+
                 case 'opening_document':
                     $kind = field($data, 'kind', 16);
                     $issued = $ledger->postDate($data['date'] ?? '');
@@ -160,15 +184,7 @@ final class Actions
                 case 'new_invoice':
                     $customer = whole($data['customer'] ?? '');
                     $ledger->requireRow('SELECT id FROM customers WHERE id=? AND active=1', [$customer]);
-                    $descriptions = $data['item_description'] ?? [];
-                    if (!is_array($descriptions) || count($descriptions) > 30) throw new InputError('Tambahkan maksimal 30 baris rincian tagihan.');
-                    $items = [];
-                    foreach ($descriptions as $i => $description) {
-                        if (($description === null || $description === '') && empty($data['price'][$i])) continue;
-                        $items[] = ['description' => field(['line' => $description], 'line'),
-                            'quantity' => whole($data['quantity'][$i] ?? '', 1, 999), 'price' => whole($data['price'][$i] ?? '', 1, 999999999),
-                            'rate' => taxRate($data['rate'][$i] ?? '0')];
-                    }
+                    $items = self::invoiceItems($data);
                     $id = $ledger->invoice($customer, day($data['date'] ?? ''), day($data['due_date'] ?? ''), $items, field($data, 'notes', 1500, false));
                     return ['invoice', 'Tagihan diterbitkan dan jurnal diposting.', $id];
 

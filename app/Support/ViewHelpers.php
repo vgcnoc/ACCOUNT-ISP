@@ -59,6 +59,7 @@ function icon(string $name, int $size = 19): string
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
         'download' => '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
         'print' => '<path d="M7 7V3h10v4m-10 10H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-3m-10-3h10v7H7z"/>',
+        'trash' => '<path d="M3 6h18M9 6V3h6v3m-10 0 1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/>',
         'edit' => '<path d="m4 16-1 5 5-1L20 8l-4-4L4 16zm9-9 4 4"/>',
         'lock' => '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
         'building' => '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h.01M15 7h.01M9 11h.01M15 11h.01M9 15h.01M15 15h.01M10 21v-3h4v3"/>',
@@ -88,6 +89,18 @@ function badge(string $class, string $text): string { return '<span class="badge
 function btn(string $label, string $href, string $class = '', string $symbol = ''): string
 {
     return '<a class="btn ' . e($class) . '" href="' . e($href) . '">' . ($symbol ? icon($symbol, 16) : '') . e($label) . '</a>';
+}
+
+function recordActions(string $kind, int $id, bool $editable = true, bool $deletable = true): string
+{
+    $params = compact('kind', 'id');
+    $editUrl = match ($kind) {
+        'customer', 'plan' => route($kind.'_edit', ['id' => $id]),
+        default => route('record', $params + ['mode' => 'edit']),
+    };
+    $buttons = $editable ? btn('Edit', $editUrl, 'small edit-record', 'edit') : '';
+    if ($deletable) $buttons .= btn($kind === 'user' ? 'Nonaktifkan' : 'Hapus', route('record', $params + ['mode' => 'delete']), 'small danger', 'trash');
+    return '<div class="record-actions">'.$buttons.'</div>';
 }
 
 function pageTitle(string $title, string $description = '', string $actions = ''): void
@@ -183,9 +196,9 @@ function formStart(string $action, string $return, int $id = 0, string $class = 
         .csrf_field().hidden('request_id', bin2hex(random_bytes(12))).hidden('return', $return).hidden('id', $id);
 }
 
-function invoiceTable(array $rows, bool $compact = false): void
+function invoiceTable(array $rows, bool $compact = false, bool $actionsEnabled = false): void
 {
-    echo view('partials.invoice-table', compact('rows', 'compact'))->render();
+    echo view('partials.invoice-table', compact('rows', 'compact', 'actionsEnabled'))->render();
 }
 
 function paymentForm(Ledger $ledger, string $page, int $id, int $remaining): void

@@ -22,7 +22,7 @@
         @endphp
     @else
         <div class="table-scroll"><table>
-            <thead><tr><th>Aset</th><th>Lokasi</th><th>Kategori</th><th class="amount">Perolehan</th><th class="amount">Akumulasi</th><th class="amount">Nilai buku</th><th>Status</th></tr></thead>
+            <thead><tr><th>Aset</th><th>Lokasi</th><th>Kategori</th><th class="amount">Perolehan</th><th class="amount">Akumulasi</th><th class="amount">Nilai buku</th><th>Status</th>@if ($canWrite)<th class="actions-col">Aksi</th>@endif</tr></thead>
             <tbody>
                 @foreach ($rows as $row)
                     <tr>
@@ -30,6 +30,7 @@
                         <td>{{ $row['location'] ?: '—' }}</td><td>{{ \App\Accounting\FixedAssets::CATEGORIES[$row['category']] }}</td>
                         <td class="amount">{{ rp($row['cost']) }}</td><td class="amount">{{ rp($row['accumulated']) }}</td><td class="amount strong">{{ rp($row['book_value']) }}</td>
                         <td>{!! badge(match ($row['status']) {'active' => 'paid', 'pending' => 'open', 'depreciated' => 'partial', default => 'void'}, $states[$row['status']]) !!}</td>
+                        @if ($canWrite)<td class="actions-col">{!! $row['void_date'] ? btn('Detail', route('asset',['id' => $row['id']]),'small') : recordActions('asset', $row['id']) !!}</td>@endif
                     </tr>
                 @endforeach
             </tbody>

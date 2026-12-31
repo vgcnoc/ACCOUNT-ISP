@@ -1,6 +1,6 @@
 @php
     pageTitle($asset['name'], $asset['code'].' · '.\App\Accounting\FixedAssets::CATEGORIES[$asset['category']],
-        btn('Kembali', route('assets'), '', 'arrow-left').btn('Jurnal perolehan', route('journal', ['id' => $asset['acquisition_journal_id']]), '', 'book'));
+        btn('Kembali', route('assets'), '', 'arrow-left').btn('Jurnal perolehan', route('journal', ['id' => $asset['acquisition_journal_id']]), '', 'book').($canWrite && !$asset['void_date'] ? recordActions('asset', $id) : ''));
     $assetOpen = !in_array($asset['status'], ['disposed', 'void'], true);
 @endphp
 <div class="detail-grid">
@@ -28,20 +28,6 @@
                     <div><dt>Tanggal pembatalan</dt><dd>{{ idDate($asset['void_date']) }}</dd></div>
                 @endif
             </dl>
-            @if ($canWrite && $asset['status'] !== 'void')
-                <details class="asset-profile spaced">
-                    <summary>Ubah identitas aset</summary>
-                    @php
-                        formStart('update_asset_profile', 'asset', $id, 'stacked narrow spaced');
-                        input('Nama aset', 'name', $asset['name'], 'text', 'required maxlength="180"');
-                        selectField('Kategori', 'category', \App\Accounting\FixedAssets::CATEGORIES, $asset['category']);
-                        input('Lokasi atau POP', 'location', $asset['location'], 'text', 'maxlength="120"');
-                        input('Nomor seri atau referensi', 'reference', $asset['reference'], 'text', 'maxlength="100"');
-                        echo submit('Simpan identitas', 'check');
-                    @endphp
-                    </form>
-                </details>
-            @endif
         </section>
         <section class="panel">
             <div class="panel-heading"><h2>Riwayat penyusutan dan pelepasan</h2></div>

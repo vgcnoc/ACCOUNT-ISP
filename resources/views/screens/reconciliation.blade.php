@@ -1,5 +1,5 @@
 @php
-    pageTitle($record['number'], 'Rekonsiliasi '.$record['account'].' · '.idDate($record['date']), btn('Kembali', route('cash_book'), '', 'arrow-left'));
+    pageTitle($record['number'], 'Rekonsiliasi '.$record['account'].' · '.idDate($record['date']), btn('Kembali', route('cash_book'), '', 'arrow-left').($canWrite && !$record['void_date'] && $record['latest_id'] === $id ? recordActions('reconciliation', $id) : ''));
 @endphp
 <div class="detail-main">
     <section class="panel form-panel">

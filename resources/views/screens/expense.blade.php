@@ -1,5 +1,5 @@
 <?php
-pageTitle($row['number'], $row['description'], btn('Kembali', screenUrl('expenses'), '', 'arrow-left') . btn('Lihat jurnal', screenUrl('journal', ['id' => $journal['id']]), '', 'book'));
+pageTitle($row['number'], $row['description'], btn('Kembali', screenUrl('expenses'), '', 'arrow-left') . btn('Lihat jurnal', screenUrl('journal', ['id' => $journal['id']]), '', 'book').($canWrite && !$row['void_date'] ? recordActions('expense', $id) : ''));
     ?>
     <div class="detail-grid"><div class="detail-main"><section class="panel form-panel"><div class="section-title"><h2>Rincian pengeluaran</h2>{!! badge(...status($row)) !!}</div><dl class="meta-grid">
         <div><dt>Pemasok</dt><dd>{{ $row['vendor'] }}</dd></div><div><dt>Akun</dt><dd>{{ $row['account'] }}</dd></div><div><dt>Tanggal</dt><dd>{{ idDate($row['date']) }}</dd></div><div><dt>Jatuh tempo</dt><dd>{{ idDate($row['due_date']) }}</dd></div><div><dt>Nominal</dt><dd>{{ rp($row['amount']) }}</dd></div><div><dt>Sisa utang</dt><dd>{{ rp($row['void_date'] ? 0 : $remaining) }}</dd></div>@if ($row['cash_name']) <div><dt>Dibayar dari</dt><dd>{{ $row['cash_name'] }}</dd></div>@endif </dl></section>

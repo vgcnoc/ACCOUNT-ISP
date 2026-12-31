@@ -100,7 +100,7 @@ final class CashBook
 
     public function matchedLines(int $id): array
     {
-        return $this->ledger->all('SELECT l.debit,l.credit,j.id journal_id,j.number,j.date,j.description FROM cash_reconciliation_lines m
+        return $this->ledger->all('SELECT l.id,l.debit,l.credit,j.id journal_id,j.number,j.date,j.description FROM cash_reconciliation_lines m
             JOIN journal_lines l ON l.id=m.journal_line_id JOIN journals j ON j.id=l.journal_id WHERE m.reconciliation_id=?
             ORDER BY j.date,j.id,l.id', [$id]);
     }

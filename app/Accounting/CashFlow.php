@@ -38,7 +38,9 @@ final class CashFlow
             LEFT JOIN expenses e ON e.id=CASE WHEN o.source='expense' THEN o.source_id ELSE p.expense_id END
             LEFT JOIN accounts ea ON ea.id=e.account_id
             LEFT JOIN settings s ON s.name='cashflow.'||o.id
-            WHERE j.date BETWEEN ? AND ? GROUP BY j.id HAVING SUM(l.debit-l.credit)<>0 ORDER BY j.date,j.id", [$from, $to]);
+            WHERE j.date BETWEEN ? AND ? AND NOT EXISTS (
+                SELECT 1 FROM journals r WHERE r.reversal_of=o.id AND r.date=o.date
+            ) GROUP BY j.id HAVING SUM(l.debit-l.credit)<>0 ORDER BY j.date,j.id", [$from, $to]);
     }
 
     public function report(string $from, string $to): array

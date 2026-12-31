@@ -116,6 +116,17 @@
         update();
     });
 
+    // Expose each column heading beside its value when a table becomes a mobile list.
+    document.querySelectorAll('th.actions-col').forEach((heading) => {
+        if (heading.closest('.recent-panel')) return;
+        const table = heading.closest('table');
+        const labels = [...table.tHead.rows[0].cells].map((cell) => cell.textContent.trim());
+        for (const row of table.tBodies[0].rows) {
+            [...row.cells].forEach((cell, index) => { cell.dataset.column = labels[index] || ''; });
+        }
+        table.parentElement.classList.add('action-table');
+    });
+
     const finder = document.querySelector('.finder');
     if (finder) {
         const field = finder.querySelector('input');

@@ -96,7 +96,7 @@
 <div class="dashboard-charts">
     <section class="panel recent-panel">
         <div class="panel-heading"><h2>Tagihan terbaru</h2>{!! btn('Lihat semua', route('invoices'), 'small', 'arrow-right') !!}</div>
-        @include('partials.invoice-table', ['rows' => array_slice($latest, 0, 5), 'compact' => true, 'asOf' => $end])
+        @include('partials.invoice-table', ['rows' => array_slice($latest, 0, 5), 'compact' => true, 'asOf' => $end, 'actionsEnabled' => $canWrite])
     </section>
     <section class="panel position-panel">
         <div class="panel-heading"><h2>Posisi saldo</h2><span class="muted">{{ idDate($end) }}</span></div>

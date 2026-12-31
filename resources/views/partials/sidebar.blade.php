@@ -1,10 +1,10 @@
 @php
     $company = $ledger->setting('company', config('app.name'));
-    $active = match ($screen) {
+    $active = match ($screen === 'record' ? $back : $screen) {
         'invoice', 'invoice_new', 'recurring' => 'invoices', 'customer', 'customer_edit' => 'customers',
         'plan_edit' => 'plans', 'expense', 'expense_new' => 'expenses', 'journal', 'journal_new' => 'journals',
         'opening', 'account_new' => 'accounts', 'asset_new', 'asset', 'depreciation' => 'assets',
-        'cash_transfer', 'cash_transfer_detail', 'reconcile', 'reconciliation' => 'cash_book', default => $screen,
+        'cash_transfer', 'cash_transfer_detail', 'reconcile', 'reconciliation' => 'cash_book', default => $screen === 'record' ? $back : $screen,
     };
     $navigation = [
         'UTAMA' => ['dashboard' => ['Ringkasan', 'dashboard']],
