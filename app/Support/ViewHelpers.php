@@ -154,7 +154,7 @@ function journalSources(): array
 
 function reportNames(): array
 {
-    return ['income' => 'Laba rugi', 'balance' => 'Neraca', 'trial' => 'Neraca saldo', 'ledger' => 'Buku besar', 'cash' => 'Mutasi kas',
+    return ['package' => 'Paket laporan', 'income' => 'Laba rugi', 'balance' => 'Neraca', 'equity' => 'Perubahan ekuitas', 'cashflow' => 'Arus kas', 'flow_detail' => 'Rincian arus kas', 'trial' => 'Neraca saldo', 'ledger' => 'Buku besar', 'cash' => 'Mutasi kas',
         'aging' => 'Umur piutang', 'payables' => 'Utang pemasok', 'assets' => 'Register aset', 'depreciation' => 'Penyusutan aset'];
 }
 

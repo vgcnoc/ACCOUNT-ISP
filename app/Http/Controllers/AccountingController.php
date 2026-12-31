@@ -15,7 +15,7 @@ final class AccountingController
     {
         $workspace = $request->attributes->get(Workspace::class);
         $operation = $request->route('operation');
-        $ownerActions = ['save_company', 'lock_period', 'add_user', 'toggle_user'];
+        $ownerActions = ['close_month', 'save_company', 'lock_period', 'add_user', 'toggle_user'];
         if (!$workspace->can('write-accounting') && $operation !== 'change_password') abort(403);
         if (in_array($operation, $ownerActions, true) && !$workspace->can('manage-workspace')) abort(403);
         if ($workspace->demo && in_array($operation, ['add_user', 'toggle_user', 'change_password'], true)) abort(403);
@@ -46,7 +46,11 @@ final class AccountingController
             }
             $submissions[$nonce] = [$screen, (int) $id];
             $request->session()->put('accounting.submissions', array_slice($submissions, -60, preserve_keys: true));
-            $query = $operation === 'post_depreciation' ? ['month' => $data['month']] : [];
+            $query = match ($operation) {
+                'post_depreciation', 'close_month' => ['month' => $data['month']],
+                'save_notes' => ['type' => 'package', 'from' => $data['from'], 'to' => $data['to']],
+                default => [],
+            };
             return $this->toScreen($screen, (int) $id, $query)->with('success', $message);
         } catch (InputError $error) {
             $message = $error->getMessage();
@@ -58,11 +62,14 @@ final class AccountingController
         $query = match ($fallback) {
             'reconcile' => $request->only(['account', 'date']),
             'asset_new' => $request->only('method'),
-            'depreciation' => $request->only('month'),
+            'opening' => $request->only('kind'),
+            'depreciation', 'review' => $request->only('month'),
+            'reports' => $request->only(['from', 'to', 'type']),
             default => [],
         };
         $response = $this->toScreen($fallback, $fallbackId, array_filter($query, 'is_scalar'))->with('error', $message);
         $fields = match ($fallback) {
+            'opening' => ['customer', 'vendor', 'date', 'due_date', 'amount', 'reference'],
             'asset_new' => ['name', 'category', 'location', 'reference', 'expense', 'acquired_on', 'cost', 'recognized_on', 'opening_depreciation', 'vendor', 'cash', 'due_date', 'in_service_on', 'residual', 'useful_months'],
             'cash_transfer' => ['date', 'from', 'to', 'amount', 'reference'],
             'reconcile' => ['statement', 'notes', 'lines'],

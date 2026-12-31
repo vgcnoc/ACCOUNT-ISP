@@ -11,7 +11,7 @@ use Illuminate\View\View;
 final class ScreenController
 {
     public const TITLES = [
-        'dashboard' => 'Ringkasan', 'customers' => 'Pelanggan', 'customer' => 'Pelanggan', 'customer_edit' => 'Pelanggan',
+        'dashboard' => 'Ringkasan', 'review' => 'Tutup periode', 'opening' => 'Saldo awal', 'customers' => 'Pelanggan', 'customer' => 'Pelanggan', 'customer_edit' => 'Pelanggan',
         'plans' => 'Paket layanan', 'plan_edit' => 'Paket layanan', 'invoices' => 'Tagihan pelanggan',
         'invoice' => 'Tagihan pelanggan', 'invoice_new' => 'Tagihan pelanggan', 'recurring' => 'Penagihan bulanan',
         'expenses' => 'Pengeluaran', 'expense_new' => 'Pengeluaran', 'expense' => 'Pengeluaran',
@@ -35,7 +35,7 @@ final class ScreenController
         }
         $canWrite = $workspace->can('write-accounting');
         $id = (int) $request->route('id', 0);
-        $writable = ['customer_edit', 'plan_edit', 'invoice_new', 'recurring', 'expense_new', 'journal_new', 'account_new', 'asset_new', 'cash_transfer', 'reconcile'];
+        $writable = ['opening', 'customer_edit', 'plan_edit', 'invoice_new', 'recurring', 'expense_new', 'journal_new', 'account_new', 'asset_new', 'cash_transfer', 'reconcile'];
         if (in_array($screen, $writable, true) && !$canWrite) {
             return redirect()->route('dashboard')->with('error', 'Akun ini hanya dapat melihat data dan laporan.');
         }

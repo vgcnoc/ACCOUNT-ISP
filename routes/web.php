@@ -17,7 +17,7 @@ Route::middleware('auth.session')->group(function (): void {
     Route::get('/buku-besar', ReportController::class)->name('ledger_page');
 
     $screens = [
-        'dashboard' => '/',
+        'dashboard' => '/', 'review' => '/tutup-periode', 'opening' => '/saldo-awal',
         'invoices' => '/tagihan', 'invoice_new' => '/tagihan/baru', 'recurring' => '/tagihan/bulanan', 'invoice' => '/tagihan/{id}',
         'customers' => '/pelanggan', 'customer_edit' => '/pelanggan/ubah/{id?}', 'customer' => '/pelanggan/{id}',
         'plans' => '/paket', 'plan_edit' => '/paket/ubah/{id?}',
@@ -33,6 +33,7 @@ Route::middleware('auth.session')->group(function (): void {
     }
 
     $operations = [
+        'classify_flow' => '/jurnal/{id}/arus-kas', 'close_month' => '/tutup-periode', 'opening_document' => '/saldo-awal', 'save_notes' => '/laporan/catatan',
         'save_customer' => '/pelanggan', 'add_subscription' => '/pelanggan/{id}/langganan', 'end_subscription' => '/langganan/{id}/akhir',
         'save_plan' => '/paket', 'new_invoice' => '/tagihan', 'recurring' => '/tagihan/bulanan', 'receive' => '/tagihan/{id}/pembayaran',
         'new_expense' => '/pengeluaran', 'settle' => '/pengeluaran/{id}/pembayaran', 'void' => '/pembalikan',

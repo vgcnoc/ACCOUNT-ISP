@@ -14,7 +14,7 @@ pageTitle('Pengaturan', 'Kelola identitas perusahaan, akses pengguna, dan period
     textarea('Informasi pembayaran pada tagihan', 'payment_info', $ledger->setting('payment_info'));
     input('Jatuh tempo standar (hari)', 'terms', $ledger->setting('terms', '14'), 'number', 'required min="0" max="120"');
     echo '<div class="form-actions">' . submit('Simpan profil') . '</div></form>'; ?></section>
-    <div class="detail-main"><section class="panel form-panel"><h2>Kunci periode</h2><p class="muted">Tanggal kunci mencegah posting jurnal pada tanggal tersebut dan sebelumnya. Kosongkan tanggal untuk membuka periode kembali.</p><?php formStart('lock_period', 'settings', class: 'stacked');
+    <div class="detail-main"><section class="panel form-panel"><h2>Kunci periode manual</h2><p class="muted">Gunakan <a href="{{ route('review') }}" class="table-link">Tutup periode</a> untuk pemeriksaan bulanan. Pengaturan manual ini melewati pemeriksaan tersebut. Tanggal kunci mencegah posting jurnal pada tanggal tersebut dan sebelumnya. Kosongkan tanggal untuk membuka periode kembali.</p><?php formStart('lock_period', 'settings', class: 'stacked');
     input('Kunci sampai tanggal', 'locked', $ledger->setting('locked_through'), 'date', 'max="' . bookDate() . '"');
     echo '<div class="form-actions">' . submit('Simpan periode', 'lock') . '</div></form>'; ?></section>
     <?php if (!$demo) passwordPanel(); ?></div></div>

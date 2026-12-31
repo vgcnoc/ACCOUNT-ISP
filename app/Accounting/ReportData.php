@@ -11,6 +11,39 @@ final class ReportData
     {
         $rows = [];
         switch ($type) {
+            case 'cashflow':
+                return (new CashFlow($ledger))->report($from, $to);
+
+            case 'flow_detail':
+                $entries = (new CashFlow($ledger))->movements($from, $to);
+                foreach ($entries as $entry) {
+                    $rows[] = ['', $entry['date'], $entry['number'], $entry['description'],
+                        CashFlow::GROUPS[$entry['category']] ?? 'Perlu ditinjau', $entry['net']];
+                }
+                $rows[] = ['total', '', '', 'Perubahan saldo', '', array_sum(array_column($entries, 'net'))];
+                return [['Tanggal', 'Jurnal', 'Keterangan', 'Klasifikasi', 'Nominal'], [4], $rows, array_column($entries, 'id', 'number')];
+
+            case 'equity':
+                $opening = $profit = $change = 0;
+                $priorDate = (new DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d');
+                foreach ($ledger->balance($priorDate) as $line) {
+                    if (in_array($line['type'], ['equity', 'revenue', 'expense'], true)) $opening += $line['credit'] - $line['debit'];
+                }
+                $rows[] = ['subtotal', '', 'Ekuitas awal', $opening];
+                $rows[] = ['group', '', 'Mutasi akun ekuitas', null];
+                foreach ($ledger->balance($to, $from) as $line) {
+                    $net = $line['credit'] - $line['debit'];
+                    if ($line['type'] === 'equity') {
+                        $rows[] = ['', $line['code'], $line['name'], $net];
+                        $change += $net;
+                    }
+                    if (in_array($line['type'], ['revenue', 'expense'], true)) $profit += $net;
+                }
+                $rows[] = ['subtotal', '', 'Total mutasi langsung', $change];
+                $rows[] = ['', '', 'Laba (rugi) bersih periode berjalan', $profit];
+                $rows[] = ['total', '', 'Ekuitas akhir', $opening + $change + $profit];
+                return [['Kode', 'Komponen', 'Nominal'], [2], $rows];
+
             case 'income':
                 $accounts = $ledger->balance($to, $from);
                 $totals = [];
@@ -31,13 +64,18 @@ final class ReportData
                     $rows[] = ['subtotal', '', 'Total ' . strtolower($label), $sum];
                     $totals[$group] = $sum;
                 }
-                if ($disposal !== 0) $rows[] = ['subtotal', '', 'Laba (rugi) pelepasan aset tetap', $disposal];
+                $rows[] = ['subtotal', '', 'Laba (rugi) pelepasan aset tetap', $disposal];
                 $rows[] = ['total', '', 'Laba (rugi) bersih', $totals['revenue'] - $totals['expense'] + $disposal];
                 return [['Kode', 'Akun', 'Nominal'], [2], $rows];
 
             case 'balance':
                 $accounts = $ledger->balance($to);
-                $earnings = 0;
+                $earnings = $priorEarnings = 0;
+                $yearStart = substr($to, 0, 4).'-01-01';
+                $priorEnd = (new DateTimeImmutable($yearStart))->modify('-1 day')->format('Y-m-d');
+                foreach ($ledger->balance($priorEnd) as $row) {
+                    if (in_array($row['type'], ['revenue', 'expense'], true)) $priorEarnings += $row['credit'] - $row['debit'];
+                }
                 foreach ($accounts as $row) {
                     if (in_array($row['type'], ['revenue', 'expense'], true)) $earnings += $row['credit'] - $row['debit'];
                 }
@@ -52,7 +90,8 @@ final class ReportData
                         $sum += $value;
                     }
                     if ($group === 'equity') {
-                        $rows[] = ['', '', 'Laba (rugi) kumulatif belum ditutup', $earnings];
+                        $rows[] = ['', '', 'Akumulasi hasil tahun sebelumnya', $priorEarnings];
+                        $rows[] = ['', '', 'Laba (rugi) tahun berjalan', $earnings - $priorEarnings];
                         $sum += $earnings;
                     }
                     $rows[] = ['subtotal', '', 'Total ' . strtolower($label), $sum];

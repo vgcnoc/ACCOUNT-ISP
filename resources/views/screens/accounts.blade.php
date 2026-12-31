@@ -1,5 +1,5 @@
 <?php
-pageTitle('Bagan akun', 'Lihat saldo akun dan buka buku besar untuk setiap akun.', $canWrite ? btn('Tambah akun', screenUrl('account_new'), 'primary', 'plus') : '');
+pageTitle('Bagan akun', 'Lihat saldo akun dan buka buku besar untuk setiap akun.', $canWrite ? btn('Saldo awal', route('opening'), '', 'book').btn('Tambah akun', screenUrl('account_new'), 'primary', 'plus') : '');
     ?>
     <section class="panel"><div class="table-scroll"><table><thead><tr><th>Kode</th><th>Nama akun</th><th>Jenis</th><th class="amount">Saldo per {{ idDate(bookDate()) }}</th><th>Buku besar</th></tr></thead><tbody>
     <?php foreach ($rows as $row): $balance = in_array($row['type'], ['asset','expense'], true) ? $row['debit'] - $row['credit'] : $row['credit'] - $row['debit']; ?>

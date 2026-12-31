@@ -7,6 +7,7 @@ use App\Accounting\CashBook;
 use App\Accounting\FixedAssets;
 use App\Accounting\InputError;
 use App\Accounting\Ledger;
+use App\Accounting\PeriodReview;
 use DateTimeImmutable;
 
 final class ScreenData
@@ -39,6 +40,7 @@ final class ScreenData
             'reconcile' => $this->reconcile($ledger),
             'reconciliation' => $this->reconciliation($ledger, $id),
             'dashboard' => $this->dashboard($ledger),
+            'review' => (new PeriodReview($ledger))->inspect(queryText('month', PeriodReview::latest())),
             default => [],
         };
     }
@@ -141,7 +143,7 @@ final class ScreenData
     private function journalDetail(Ledger $ledger, int $id): array
     {
         $row = $ledger->requireRow('SELECT j.*,u.name author FROM journals j LEFT JOIN users u ON u.id=j.user_id WHERE j.id=?', [$id]);
-        $lines = $ledger->all('SELECT l.*,a.code,a.name FROM journal_lines l JOIN accounts a ON a.id=l.account_id WHERE l.journal_id=? ORDER BY l.id', [$id]);
+        $lines = $ledger->all('SELECT l.*,a.code,a.name,a.cash FROM journal_lines l JOIN accounts a ON a.id=l.account_id WHERE l.journal_id=? ORDER BY l.id', [$id]);
         $reversed = $ledger->one('SELECT id,number FROM journals WHERE reversal_of=?', [$id]);
         $related = match ($row['source']) {
             'invoice' => ['invoice', $row['source_id']], 'expense' => ['expense', $row['source_id']],
@@ -243,13 +245,27 @@ final class ScreenData
             $remaining = $invoice['total'] - $invoice['paid'];
             $receivables += $remaining;
             if ($remaining > 0) $outstanding++;
-            if ($invoice['issue_date'] < $month->format('Y-m-d')) continue;
+            if (str_starts_with($invoice['number'], 'SAP-') || $invoice['issue_date'] < $month->format('Y-m-d')) continue;
             $buckets['paid'] += $invoice['paid'];
             $buckets[$state === 'late' ? 'late' : 'open'] += $remaining;
         }
+        $from = $month->format('Y-m-d');
+        $balances = array_values(array_filter($ledger->balance($end), fn ($row) => $row['cash']));
+        $cashTotal = array_sum(array_column($balances, 'debit')) - array_sum(array_column($balances, 'credit'));
+        $cashIn = $cashOut = array_fill(0, 6, 0);
+        $chartStart = $month->modify('-5 months');
+        $months = [];
+        for ($i = 0; $i < 6; $i++) $months[$chartStart->modify("+$i months")->format('Y-m')] = $i;
+        foreach ($ledger->all("SELECT j.date, SUM(l.debit-l.credit) net FROM journal_lines l
+            JOIN accounts a ON a.id=l.account_id AND a.cash=1 JOIN journals j ON j.id=l.journal_id
+            WHERE j.date BETWEEN ? AND ? GROUP BY j.id", [$chartStart->format('Y-m-d'), $end]) as $entry) {
+            $index = $months[substr($entry['date'], 0, 7)];
+            $cashIn[$index] += max(0, $entry['net']);
+            $cashOut[$index] += max(0, -$entry['net']);
+        }
         $total = array_sum($buckets);
-        $latest = array_values(array_filter($invoices, static fn($row) => $row['issue_date'] >= $month->format('Y-m-d')));
-        return compact('selection', 'month', 'end', 'labels', 'revenue', 'expense', 'buckets', 'receivables', 'outstanding', 'total', 'latest', 'period', 'prior');
+        $latest = array_values(array_filter($invoices, static fn($row) => !str_starts_with($row['number'], 'SAP-') && $row['issue_date'] >= $month->format('Y-m-d')));
+        return compact('from', 'cashTotal', 'balances', 'cashIn', 'cashOut', 'selection', 'month', 'end', 'labels', 'revenue', 'expense', 'buckets', 'receivables', 'outstanding', 'total', 'latest', 'period', 'prior');
     }
 
     private function periodTotals(Ledger $ledger, string $from, string $to): array

@@ -21,6 +21,47 @@ final class Actions
     {
         return $ledger->atomic(function () use ($ledger, $action, $data): array {
             switch ($action) {
+                case 'opening_document':
+                    $kind = field($data, 'kind', 16);
+                    $issued = $ledger->postDate($data['date'] ?? '');
+                    $due = day($data['due_date'] ?? '');
+                    $reference = field($data, 'reference', 100);
+                    $amount = whole($data['amount'] ?? '');
+                    if ($kind === 'receivable') {
+                        $customer = whole($data['customer'] ?? '');
+                        $item = ['description' => 'Saldo awal piutang · '.$reference, 'quantity' => 1, 'price' => $amount, 'rate' => 0];
+                        if ($ledger->one("SELECT id FROM invoices WHERE number LIKE 'SAP-%' AND customer_id=? AND notes=? AND void_date IS NULL", [$customer, $reference])) {
+                            throw new InputError('Referensi piutang ini sudah dicatat untuk pelanggan tersebut.');
+                        }
+                        $id = $ledger->invoice($customer, $issued, $due, [$item], $reference, opening: true);
+                        return ['invoice', 'Saldo awal piutang dicatat.', $id];
+                    }
+                    if ($kind !== 'payable') throw new InputError('Pilih jenis saldo awal.');
+                    $vendor = field($data, 'vendor');
+                    $description = 'Saldo awal utang · '.$reference;
+                    if ($ledger->one("SELECT id FROM expenses WHERE number LIKE 'SAU-%' AND vendor=? AND description=? AND void_date IS NULL", [$vendor, $description])) {
+                        throw new InputError('Referensi utang ini sudah dicatat untuk pemasok tersebut.');
+                    }
+                    $id = $ledger->expense($issued, $due, $vendor, $description, $amount, $ledger->system('opening_equity'), null, true);
+                    return ['expense', 'Saldo awal utang dicatat.', $id];
+
+                case 'classify_flow':
+                    $id = whole($data['id'] ?? '');
+                    (new CashFlow($ledger))->classify($id, field($data, 'category', 16));
+                    return ['journal', 'Klasifikasi arus kas disimpan.', $id];
+
+                case 'save_notes':
+                    $from = day($data['from'] ?? '');
+                    $to = $ledger->postDate($data['to'] ?? '');
+                    if ($from > $to) throw new InputError('Periode catatan tidak valid.');
+                    $ledger->set('notes.'.$from.'.'.$to, field($data, 'notes', 12000, false));
+                    $ledger->audit('Catatan laporan', 'Catatan diperbarui untuk '.$from.' – '.$to);
+                    return ['reports', 'Catatan laporan disimpan.'];
+
+                case 'close_month':
+                    (new PeriodReview($ledger))->close(billingMonth($data['month'] ?? ''));
+                    return ['review', 'Periode berhasil dikunci.'];
+
                 case 'register_asset':
                     return ['asset', 'Aset dan jurnal perolehannya tersimpan.', (new FixedAssets($ledger))->register($data)];
 
@@ -176,6 +217,8 @@ final class Actions
                         $lines[] = [(int) $row['id'], $debit, $credit];
                     }
                     $id = $ledger->journal(day($data['date'] ?? ''), field($data, 'description'), 'manual', null, $lines);
+                    $category = field($data, 'category', 16, false);
+                    if ($category !== '') (new CashFlow($ledger))->classify($id, $category);
                     return ['journal', 'Jurnal umum diposting.', $id];
 
                 case 'reverse_journal':

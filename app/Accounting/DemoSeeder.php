@@ -74,8 +74,9 @@ final class DemoSeeder
                 $subscriptions[] = [$subscription, $customer, $plan, $start];
             }
             $bank = $ledger->system('bank');
-            $ledger->journal($beginning, 'Saldo awal Bank Operasional', 'manual', null, [[$bank, 26500000, 0], [$ledger->system('capital'), 0, 26500000]]);
+            $initial = $ledger->journal($beginning, 'Saldo awal Bank Operasional', 'manual', null, [[$bank, 26500000, 0], [$ledger->system('capital'), 0, 26500000]]);
 
+            $ledger->set('cashflow.'.$initial, 'opening');
             for ($offset = 5; $offset >= 0; $offset--) {
                 $cycle = $anchor->modify("-$offset months");
                 $month = $cycle->format('Y-m');

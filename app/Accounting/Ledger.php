@@ -120,7 +120,7 @@ final class Ledger
         return $this->journal($date, 'Pembalik ' . $original['number'] . ' · ' . $reason, 'reversal', null, $lines, (int) $original['id']);
     }
 
-    public function invoice(int $customer, string $issued, string $due, array $items, string $notes = '', ?string $month = null): int
+    public function invoice(int $customer, string $issued, string $due, array $items, string $notes = '', ?string $month = null, bool $opening = false): int
     {
         $this->postDate($issued);
         if (day($due) < $issued || $items === []) throw new InputError('Tagihan memerlukan rincian dan jatuh tempo yang valid.');
@@ -139,16 +139,17 @@ final class Ledger
         unset($item);
         $total = $subtotal + $tax;
         if ($total > 999999999999) throw new InputError('Total tagihan melebihi batas nominal.');
-        $number = $this->next('INV', $issued);
+        if ($opening && ($tax || $month)) throw new InputError('Saldo awal tidak boleh memuat pajak baru atau langganan.');
+        $number = $this->next($opening ? 'SAP' : 'INV', $issued);
         $id = $this->insert('INSERT INTO invoices(number,customer_id,issue_date,due_date,billing_month,subtotal,tax,total,notes,snapshot) VALUES (?,?,?,?,?,?,?,?,?,?)',
             [$number, $customer, $issued, $due, $month, $subtotal, $tax, $total, $notes, $snapshot]);
         foreach ($items as $item) {
             $this->run('INSERT INTO invoice_items(invoice_id,subscription_id,billing_month,description,quantity,price,tax) VALUES (?,?,?,?,?,?,?)',
                 [$id, $item['subscription'] ?? null, $month, $item['description'], $item['quantity'], $item['price'], $item['tax_amount']]);
         }
-        $lines = [[$this->system('receivable'), $total, 0], [$this->system('service'), 0, $subtotal]];
+        $lines = [[$this->system('receivable'), $total, 0], [$this->system($opening ? 'opening_equity' : 'service'), 0, $subtotal]];
         if ($tax > 0) $lines[] = [$this->system('tax'), 0, $tax];
-        $this->journal($issued, 'Tagihan ' . $number . ' · ' . $client['name'], 'invoice', $id, $lines);
+        $this->journal($issued, ($opening ? 'Saldo awal piutang ' : 'Tagihan ') . $number . ' · ' . $client['name'], 'invoice', $id, $lines);
         return $id;
     }
 
@@ -188,11 +189,15 @@ final class Ledger
         return $payment;
     }
 
-    public function expense(string $date, ?string $due, string $vendor, string $description, int $amount, int $account, ?int $cash): int
+    public function expense(string $date, ?string $due, string $vendor, string $description, int $amount, int $account, ?int $cash, bool $opening = false): int
     {
         if ($due !== null && $due < $date) throw new InputError('Jatuh tempo mendahului tanggal transaksi.');
-        $this->requireRow("SELECT id FROM accounts WHERE id=? AND cash=0 AND type IN ('expense','asset') AND COALESCE(system_key,'') NOT IN ('receivable','accumulated_depreciation')", [$account]);
-        $number = $this->next('PGN', $date);
+        if ($opening) {
+            if ($cash !== null || $due === null || $account !== $this->system('opening_equity')) throw new InputError('Akun saldo awal utang tidak valid.');
+        } else {
+            $this->requireRow("SELECT id FROM accounts WHERE id=? AND cash=0 AND type IN ('expense','asset') AND COALESCE(system_key,'') NOT IN ('receivable','accumulated_depreciation')", [$account]);
+        }
+        $number = $this->next($opening ? 'SAU' : 'PGN', $date);
         $id = $this->insert('INSERT INTO expenses(number,date,due_date,vendor,description,amount,account_id,cash_account_id) VALUES (?,?,?,?,?,?,?,?)',
             [$number, $date, $due, $vendor, $description, $amount, $account, $cash]);
         $this->journal($date, $number . ' · ' . $description, 'expense', $id, [[$account, $amount, 0], [$cash ?? $this->system('payable'), 0, $amount]]);

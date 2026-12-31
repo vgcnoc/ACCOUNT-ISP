@@ -6,7 +6,7 @@ $state = status($row);
     ?>
     <article class="panel invoice-paper">
         <div class="paper-top"><div><span class="brand-mark">{!! icon('logo', 22) !!}</span><h2>{{ $company['company'] ?: 'Neraca ISP' }}</h2><p>{!! nl2br(e($company['address'])) !!}</p><p>{{ $company['email'] }}@if ($company['email'] && $company['phone'])  · @endif {{ $company['phone'] }}</p></div>
-        <div class="paper-number"><h2>Tagihan</h2><strong>{{ $row['number'] }}</strong>{!! badge(...$state) !!}</div></div>
+        <div class="paper-number"><h2>{{ str_starts_with($row['number'], 'SAP-') ? 'Saldo awal piutang' : 'Tagihan' }}</h2><strong>{{ $row['number'] }}</strong>{!! badge(...$state) !!}</div></div>
         <div class="paper-info"><div><span>Ditagihkan kepada</span><strong>{{ $client['name'] }}</strong><p>{!! nl2br(e($client['address'])) !!}</p><p>{{ $client['email'] }}</p></div><div><span>Tanggal terbit</span><strong>{{ idDate($row['issue_date']) }}</strong></div><div><span>Jatuh tempo</span><strong>{{ idDate($row['due_date']) }}</strong></div></div>
         @if ($row['billing_month']) <p class="period-line">Periode layanan {{ idDate($row['billing_month'] . '-01', 'month') }}</p>@endif
         <div class="table-scroll"><table><thead><tr><th>Rincian layanan</th><th class="amount">Jumlah</th><th class="amount">Tarif</th><th class="amount">Subtotal</th></tr></thead><tbody>

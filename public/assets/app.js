@@ -116,11 +116,75 @@
         update();
     });
 
+    const finder = document.querySelector('.finder');
+    if (finder) {
+        const field = finder.querySelector('input');
+        const menu = finder.querySelector('[data-nav-results]');
+        document.querySelectorAll('.sidebar-nav a').forEach((link) => {
+            const item = link.cloneNode(true);
+            item.removeAttribute('aria-current');
+            menu.append(item);
+        });
+        const links = [...finder.querySelectorAll('a')];
+        function filterResults() {
+            const query = field.value.trim();
+            links.forEach((link) => {
+                if (link.hasAttribute('data-lookup')) {
+                    link.hidden = !query;
+                    const url = new URL(link.href);
+                    url.searchParams.set('q', query);
+                    link.href = url.href;
+                    link.querySelector('strong').textContent = query;
+                } else {
+                    link.hidden = !link.textContent.toLowerCase().includes(query.toLowerCase());
+                }
+            });
+            finder.querySelector('.finder-results').scrollTop = 0;
+        }
+        function openFinder() {
+            field.value = '';
+            filterResults();
+            finder.showModal();
+            field.focus();
+        }
+        document.querySelector('[data-find]').addEventListener('click', openFinder);
+        document.addEventListener('keydown', (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                if (finder.open) finder.close();
+                else openFinder();
+            }
+        });
+        field.addEventListener('input', filterResults);
+        finder.addEventListener('keydown', (event) => {
+            const visible = links.filter((link) => !link.hidden);
+            const position = visible.indexOf(document.activeElement);
+            if (event.key === 'Enter' && event.target === field) {
+                event.preventDefault();
+                (visible.find((link) => !link.hasAttribute('data-lookup')) || visible[0])?.click();
+            }
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const index = position + (event.key === 'ArrowDown' ? 1 : -1);
+                (visible[index] || field).focus();
+            }
+        });
+    }
+    const reportMenu = document.querySelector('.report-menu');
+    if (reportMenu) {
+        document.addEventListener('click', (event) => {
+            if (!reportMenu.contains(event.target)) reportMenu.open = false;
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') reportMenu.open = false;
+        });
+    }
+
     const donut = document.querySelector('[data-parts]');
     if (donut) {
         const values = JSON.parse(donut.dataset.parts).filter((value) => value >= 0);
         const total = values.reduce((sum, value) => sum + value, 0);
-        const colors = ['#7561dc', '#c2b2f2', '#efaa82'];
+        const colors = ['#285be0', '#31b7aa', '#f2a452'];
         if (total > 0) {
             const active = values.filter((value) => value > 0).length;
             let start = 0;
@@ -143,13 +207,24 @@
     const context = canvas.getContext('2d');
     const tooltip = canvas.parentElement.querySelector('.chart-tooltip');
     const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
-    const values = [...series.revenue, ...series.expense];
-    const magnitude = Math.max(...values, 0) - Math.min(...values, 0);
-    const rawStep = Math.max(magnitude / 4, 1);
-    const power = 10 ** Math.floor(Math.log10(rawStep));
-    const step = ([1, 2, 2.5, 5, 10].find((item) => item >= rawStep / power) || 10) * power;
-    const ceiling = magnitude ? Math.max(step, Math.ceil(Math.max(...values) / step) * step) : 4;
-    const floor = Math.min(0, Math.floor(Math.min(...values) / step) * step);
+    let pairs, step, ceiling, floor;
+    const primary = document.querySelector('[data-primary]');
+    const secondary = document.querySelector('[data-secondary]');
+    function choosePlot(cash) {
+        primary.textContent = cash ? 'Kas masuk' : 'Pendapatan';
+        secondary.textContent = cash ? 'Kas keluar' : 'Beban usaha';
+        pairs = cash ? [series.cashIn, series.cashOut] : [series.revenue, series.expense];
+        const values = pairs.flat();
+        const magnitude = Math.max(...values, 0) - Math.min(...values, 0);
+        const rawStep = Math.max(magnitude / 5, 1);
+        const power = 10 ** Math.floor(Math.log10(rawStep));
+        step = ([1, 2, 2.5, 5, 10].find((item) => item >= rawStep / power) || 10) * power;
+        ceiling = magnitude ? Math.max(step, Math.ceil(Math.max(...values) / step) * step) : 4;
+        floor = Math.min(0, Math.floor(Math.min(...values) / step) * step);
+        hovered = -1;
+        tooltip.hidden = true;
+        renderChart();
+    }
     let hovered = -1;
     let chartBounds = { left: 0, column: 0, right: 0 };
 
@@ -184,13 +259,13 @@
             context.fillText(tick ? `Rp ${compact.format(tick)}` : 'Rp 0', left - 7, row);
         }
 
-        const barWidth = Math.max(5, Math.min(24, column * .26));
+        const barWidth = Math.max(5, Math.min(28, column * .28));
         const barGap = Math.min(5, column * .07);
-        const pairs = [series.revenue, series.expense];
+
         series.labels.forEach((label, index) => {
             const x = left + column * (index + .5);
             if (hovered === index) {
-                context.fillStyle = '#7662dc12';
+                context.fillStyle = '#285be011';
                 context.fillRect(x - column / 2 + 2, top, column - 4, bottom - top);
             }
             pairs.forEach((data, part) => {
@@ -199,7 +274,7 @@
                 const zero = y(0);
                 const barHeight = Math.abs(tip - zero);
                 const radius = Math.min(4, barHeight / 2, barWidth / 2);
-                context.fillStyle = part ? '#cabbf3' : '#7561dc';
+                context.fillStyle = part ? '#a7c5fb' : '#285be0';
                 context.beginPath();
                 context.roundRect(x + (part ? barGap / 2 : -barWidth - barGap / 2), Math.min(tip, zero), barWidth, barHeight,
                     data[index] >= 0 ? [radius, radius, 0, 0] : [0, 0, radius, radius]);
@@ -211,6 +286,12 @@
         });
     }
 
+    const buttons = document.querySelectorAll('[data-plot]');
+    buttons.forEach((button) => button.addEventListener('click', () => {
+        buttons.forEach((option) => option.setAttribute('aria-pressed', String(button === option)));
+        choosePlot(button.dataset.plot === 'cash');
+    }));
+    choosePlot(false);
     new ResizeObserver(renderChart).observe(canvas);
     canvas.addEventListener('pointermove', (event) => {
         const { left, right, column } = chartBounds;
@@ -220,7 +301,7 @@
         hovered = index;
         tooltip.hidden = index < 0;
         if (index >= 0) {
-            tooltip.textContent = `${series.labels[index]}\nPendapatan ${rupiah(series.revenue[index])}\nBeban usaha ${rupiah(series.expense[index])}`;
+            tooltip.textContent = `${series.labels[index]}\n${primary.textContent} ${rupiah(pairs[0][index])}\n${secondary.textContent} ${rupiah(pairs[1][index])}`;
         }
         renderChart();
     });
